@@ -6,6 +6,11 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        navy: "#1a3a5c",
+        mute: "#6b819b",
+        brand: "#2a86b4",
+        line: "#dfe9f2",
+
         primary: "#00040f",
         secondary: "#00f6ff",
         tertiary: "#161616",

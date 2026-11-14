@@ -6,6 +6,7 @@ import clientAxios from "../config/clienteAxios";
 import CircularCarousel from "../CircularCarousel";
 
 import MapaRuidoPreview from "./MapaRuidoPreview";
+import MapaExploradorComunidad from "./MapaExploradorComunidad";
 import PeekRating from "../ui/PeekRating";
 
 // =====================================================
@@ -60,52 +61,52 @@ async function geocodificar(texto, signal) {
 
 function PantallaCarga() {
   return (
-    <div className="flex min-h-[calc(100vh-100px)] flex-col items-center justify-center bg-[#F4F7FA] px-6">
-      <div
-        className="flex items-center justify-center gap-3"
-        role="status"
-        aria-label="Cargando proyectos públicos"
-      >
-        {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            aria-hidden="true"
-            style={{
-              display: "inline-block",
-              width: "14px",
-              height: "14px",
-              borderRadius: "50%",
-              backgroundColor: "#155B91",
-              animation: "puntosCarga 1.2s ease-in-out infinite",
-              animationDelay: `${i * 0.2}s`,
-            }}
-          />
-        ))}
+    <main className="min-h-screen bg-[#F4F7FA] px-4 py-8">
+      <div className="mx-auto max-w-7xl">
+        <div
+          className="flex min-h-[180px] flex-col items-center justify-center px-6"
+          role="status"
+          aria-label="Cargando mapas de la comunidad"
+        >
+          <div className="flex items-center justify-center gap-3">
+            {[0, 1, 2].map((i) => (
+              <span
+                key={i}
+                aria-hidden="true"
+                style={{
+                  display: "inline-block",
+                  width: "14px",
+                  height: "14px",
+                  borderRadius: "50%",
+                  backgroundColor: "#155B91",
+                  animation: "puntosCarga 1.2s ease-in-out infinite",
+                  animationDelay: `${i * 0.2}s`,
+                }}
+              />
+            ))}
+          </div>
+
+          <h2 className="mt-6 text-lg font-semibold text-[#153C5B]">
+            Preparando mapas de la comunidad
+          </h2>
+
+          <p className="mt-2 text-center text-sm text-[#718397]">
+            Estamos cargando los proyectos y sus mapas acústicos...
+          </p>
+        </div>
+
+        <MapaExploradorComunidad loading />
       </div>
-
-      <h2 className="mt-8 text-lg font-semibold text-[#153C5B]">
-        Cargando comunidad
-      </h2>
-
-      <p className="mt-2 text-center text-sm text-[#718397]">
-        Estamos cargando los proyectos públicos...
-      </p>
 
       <style>
         {`
           @keyframes puntosCarga {
-            0%, 60%, 100% {
-              transform: scale(1);
-              opacity: 0.5;
-            }
-            30% {
-              transform: scale(1.45);
-              opacity: 1;
-            }
+            0%, 60%, 100% { transform: scale(1); opacity: 0.5; }
+            30% { transform: scale(1.45); opacity: 1; }
           }
         `}
       </style>
-    </div>
+    </main>
   );
 }
 
@@ -487,6 +488,14 @@ export default function ProyectosPublicos() {
             </div>
           </section>
         )}
+
+        {/* El explorador usa los mismos proyectos que ya cargó esta vista.
+            El buscador del catálogo continúa trabajando de forma independiente. */}
+        <MapaExploradorComunidad
+          proyectos={todos}
+          loading={cargando}
+          error={todos.length === 0 ? error : ""}
+        />
 
         {/* ==========================================
             ENCABEZADO DEL DASHBOARD
