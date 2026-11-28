@@ -5,9 +5,10 @@ import "leaflet/dist/leaflet.css";
 import clientAxios from "../config/clienteAxios";
 import CapaRuidoRaster from "./CapaRuidoRaster";
 import { NIVELES_RUIDO, obtenerColorRuido } from "./nivelesRuido";
-import { calcularNivelEmision25 } from "./modeloRuido";
+import { calcularNivelEmision25, MODELO_CNOSSOS } from "./modeloRuido";
 import { obtenerNivelEmisionCalle, obtenerBandasCalle } from "./ruidoPropagacion";
 import { crearUrlVistaPrevia, descargarMapaRuido, generarMapaRuido } from "./exportarMapaRuido";
+import { describirCalleParaInforme } from "./estadisticasRuido";
 import ExportarMapaModal from "./ExportarMapaModal";
 import PeekRating from "../ui/PeekRating";
 
@@ -136,9 +137,15 @@ export default function MapaPublico() {
     setErrorExportar("");
     try {
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-      const fuentes = calles.map((calle) => ({ latlngs: calle.latlngs, nivel: obtenerNivelEmisionCalle(calle, proyecto.modeloCalculo), bandasA: obtenerBandasCalle(calle, proyecto.modeloCalculo) }))
+      const fuentes = calles.map((calle) => ({ latlngs: calle.latlngs, nivel: obtenerNivelEmisionCalle(calle, proyecto.modeloCalculo), bandasA: obtenerBandasCalle(calle, proyecto.modeloCalculo), info: describirCalleParaInforme(calle) }))
         .filter((c) => c.latlngs.length >= 2 && Number.isFinite(c.nivel));
-      const resultado = await generarMapaRuido({ nombre: proyecto.nombre, calles: fuentes, zona: poligonoALatlng(proyecto.zona) });
+      const resultado = await generarMapaRuido({
+        nombre: proyecto.nombre,
+        calles: fuentes,
+        zona: poligonoALatlng(proyecto.zona),
+        modelo: proyecto.modeloCalculo,
+        ubicacion: [proyecto.comuna, proyecto.region].filter(Boolean).join(", "),
+      });
       const url = await crearUrlVistaPrevia(resultado);
       urlRef.current = url;
       setVista({ url, ancho: resultado.ancho, alto: resultado.alto, resultado });
@@ -146,11 +153,11 @@ export default function MapaPublico() {
     finally { setExportando(false); }
   }
 
-  async function descargar() {
+  async function descargar(formato = "png") {
     if (!vista) return;
     setDescargando(true);
     setErrorDescarga("");
-    try { await descargarMapaRuido(vista.resultado, "png"); }
+    try { await descargarMapaRuido(vista.resultado, formato); }
     catch (err) { setErrorDescarga(err.message || "No se pudo descargar el mapa."); }
     finally { setDescargando(false); }
   }
@@ -277,7 +284,7 @@ export default function MapaPublico() {
           </aside>
         </div>
       </div>
-      <ExportarMapaModal vista={vista} descargando={descargando} error={errorDescarga} onDescargar={descargar} onCerrar={cerrarVista} />
+      <ExportarMapaModal vista={vista} descargando={descargando} error={errorDescarga} onDescargar={() => descargar("png")} onDescargarPdf={proyecto.modeloCalculo === MODELO_CNOSSOS ? () => descargar("pdf") : undefined} onCerrar={cerrarVista} />
     </main>
   );
 }

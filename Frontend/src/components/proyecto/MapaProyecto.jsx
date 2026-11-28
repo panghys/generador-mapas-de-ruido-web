@@ -15,8 +15,9 @@ import CapaRuidoRaster from "./CapaRuidoRaster";
 import ExportarMapaModal from "./ExportarMapaModal";
 import MensajeModal from "./MensajeModal";
 import { crearUrlVistaPrevia, descargarMapaRuido, generarMapaRuido } from "./exportarMapaRuido";
+import { describirCalleParaInforme, TIPOS_ZONA_SENSIBLE } from "./estadisticasRuido";
 import { obtenerNivelEmisionCalle, obtenerBandasCalle } from "./ruidoPropagacion";
-import { calcularNivelEmision25, NOMBRE_MODELO, MODELO_RLS90 } from "./modeloRuido";
+import { calcularNivelEmision25, NOMBRE_MODELO, MODELO_RLS90, MODELO_CNOSSOS } from "./modeloRuido";
 import "@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css";
 import "@geoman-io/leaflet-geoman-free";
 import ColaboradoresModal from "./ColaboradoresModal.jsx";
@@ -134,6 +135,7 @@ const construirFuentesRuido = (calles, modelo) =>
         : [],
       nivel: obtenerNivelEmisionCalle(calle, modelo),
       bandasA: obtenerBandasCalle(calle, modelo),
+      info: describirCalleParaInforme(calle),
     }))
     .filter((fuente) => fuente.latlngs.length >= 2 && Number.isFinite(fuente.nivel));
 
@@ -207,6 +209,10 @@ const crearCalleDobleTrazo = (latlngs, estiloCentro = {}) => {
 
 const VISTA_INICIAL_SIN_ZONA = { centro: [-35.6751, -71.543], zoom: 4 };
 
+const TIPO_MARCADOR_INICIAL = "colegio";
+const contadoresMarcadoresIniciales = () =>
+  Object.fromEntries(Object.keys(TIPOS_ZONA_SENSIBLE).map((tipo) => [tipo, 0]));
+
 const MapaProyecto = () => {
   const usuarioActual = obtenerUsuarioActual();
   const [modalColaboradoresAbierto, setModalColaboradoresAbierto] = useState(false);
@@ -260,7 +266,9 @@ const MapaProyecto = () => {
 
   const [editandoZona, setEditandoZona] = useState(false);
 
-  const [parametroTest, setParametroTest] = useState(0);
+  const [tipoMarcador, setTipoMarcador] = useState(TIPO_MARCADOR_INICIAL);
+  const [nombreMarcador, setNombreMarcador] = useState("");
+  const contadoresMarcadoresRef = useRef(contadoresMarcadoresIniciales());
   const [instruccionesAbiertas, setInstruccionesAbiertas] = useState(false);
   const [mensajeModal, setMensajeModal] = useState(null);
 
@@ -300,6 +308,12 @@ const MapaProyecto = () => {
         nombre: proyecto.nombre,
         calles: construirFuentesRuido(calles, proyecto.modeloCalculo),
         zona: polygonALatLngs(proyecto.zona),
+        zonasSensibles: marcadores.map((marcador) => {
+          const posicion = marcador.layer.getLatLng();
+          return { nombre: marcador.nombre, tipo: marcador.tipo, lat: posicion.lat, lng: posicion.lng };
+        }),
+        modelo: proyecto.modeloCalculo,
+        ubicacion: [proyecto.comuna, proyecto.region].filter(Boolean).join(", "),
       });
       const url = await crearUrlVistaPrevia(resultado);
       liberarVistaPrevia();
@@ -312,14 +326,14 @@ const MapaProyecto = () => {
     }
   };
 
-  const descargarVistaPrevia = async () => {
+  const descargarVistaPrevia = async (formato = "png") => {
     if (!vistaPrevia) return;
     setErrorDescarga("");
     setDescargando(true);
     try {
-      await descargarMapaRuido(vistaPrevia.resultado, "png");
+      await descargarMapaRuido(vistaPrevia.resultado, formato);
     } catch (error) {
-      setErrorDescarga(error.message || "No se pudo descargar la imagen.");
+      setErrorDescarga(error.message || "No se pudo descargar el archivo.");
     } finally {
       setDescargando(false);
     }
@@ -724,7 +738,13 @@ const MapaProyecto = () => {
       if (e.shape === "Marker") {
         const marcador = e.layer;
         registrarHoverMarcador(marcador);
-        setMarcadores((actuales) => [...actuales, { layer: marcador, parametroTest }]);
+        const nombrePersonalizado = nombreMarcador.trim();
+        const nombre = nombrePersonalizado || generarNombreMarcador(tipoMarcador);
+        setMarcadores((actuales) => [
+          ...actuales,
+          { layer: marcador, tipo: tipoMarcador, nombre, nombreAutomatico: !nombrePersonalizado },
+        ]);
+        setNombreMarcador("");
       }
 
       setDelimitando(null);
@@ -733,7 +753,7 @@ const MapaProyecto = () => {
     map.on("pm:create", dibujoTerminado);
     return () => map.off("pm:create", dibujoTerminado);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parametroTest, proyecto]);
+  }, [tipoMarcador, nombreMarcador, proyecto]);
 
   const guardarZona = async (layer) => {
     const geojson = layerAPolygon(layer);
@@ -894,8 +914,11 @@ const MapaProyecto = () => {
       if (modoOcupadoRef.current) return;
       quitarHover();
       marcador.getElement()?.classList.add("marcador-hover");
-      const indice = marcadoresRef.current.findIndex((m) => m.layer === marcador);
-      mostrarTooltipHover(marcador.getLatLng(), `Marcador ${indice + 1}`);
+      const registro = marcadoresRef.current.find((m) => m.layer === marcador);
+      mostrarTooltipHover(
+        marcador.getLatLng(),
+        registro ? `${TIPOS_ZONA_SENSIBLE[registro.tipo].etiqueta}: ${registro.nombre}` : "Marcador"
+      );
     });
     marcador.on("mouseout", quitarHover);
   };
@@ -1092,9 +1115,16 @@ const MapaProyecto = () => {
     }
   };
 
-  const cambiarNumero = (e, setter) => {
-    const valor = e.target.value.replace(/\D/g, "");
-    setter(valor === "" ? 0 : Number(valor));
+  const generarNombreMarcador = (tipo) => {
+    contadoresMarcadoresRef.current[tipo] += 1;
+    return `${TIPOS_ZONA_SENSIBLE[tipo].etiqueta} ${contadoresMarcadoresRef.current[tipo]}`;
+  };
+
+  const cambiarTipoMarcador = (marcador, tipo) => {
+    const nombre = marcador.nombreAutomatico ? generarNombreMarcador(tipo) : marcador.nombre;
+    setMarcadores((actuales) =>
+      actuales.map((actual) => (actual === marcador ? { ...actual, tipo, nombre } : actual))
+    );
   };
 
   const MENSAJE_FORMATO =
@@ -1460,14 +1490,29 @@ const MapaProyecto = () => {
             {delimitando === "mark" && (
               <div className="border border-slate-300 bg-white/70 rounded-lg p-4">
                 <h2 className="mb-3 text-sm font-semibold">Parámetros del marcador</h2>
-                <label className="flex items-center justify-between text-sm">
-                  <span>Test</span>
+                <label className="mb-3 flex flex-col gap-1 text-sm">
+                  <span>Tipo de zona sensible</span>
+                  <select
+                    value={tipoMarcador}
+                    onChange={(e) => setTipoMarcador(e.target.value)}
+                    className="w-full border border-[#154682] rounded-lg bg-white px-2 py-1.5 text-sm text-[#154682] outline-none"
+                  >
+                    {Object.entries(TIPOS_ZONA_SENSIBLE).map(([clave, { etiqueta }]) => (
+                      <option key={clave} value={clave}>
+                        {etiqueta}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-sm">
+                  <span>Nombre (opcional)</span>
                   <input
                     type="text"
-                    inputMode="numeric"
-                    value={parametroTest}
-                    onChange={(e) => cambiarNumero(e, setParametroTest)}
-                    className="w-20 border border-[#154682] rounded-lg bg-white px-2 py-1 text-right text-[#154682] outline-none"
+                    value={nombreMarcador}
+                    onChange={(e) => setNombreMarcador(e.target.value)}
+                    maxLength={60}
+                    placeholder="Ej: Escuela Arauco"
+                    className="w-full border border-[#154682] rounded-lg bg-white px-2 py-1.5 text-sm text-[#154682] outline-none placeholder:text-[#4B5563]/60"
                   />
                 </label>
               </div>
@@ -1486,23 +1531,35 @@ const MapaProyecto = () => {
                     return (
                       <li
                         key={indice}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2"
+                        className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-2"
                       >
-                        <span className="min-w-0 break-words text-xs text-[#243B53]">
-                          Marcador {indice + 1}
-                          <br />
-                          {posicion.lat.toFixed(4)}, {posicion.lng.toFixed(4)}
-                          <br />
-                          Test: {marcador.parametroTest}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => pedirBorrarMarcador(marcador)}
-                          className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
-                          aria-label={`Eliminar marcador ${indice + 1}`}
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="min-w-0 break-words text-xs text-[#243B53]">
+                            {marcador.nombre}
+                            <br />
+                            {posicion.lat.toFixed(4)}, {posicion.lng.toFixed(4)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => pedirBorrarMarcador(marcador)}
+                            className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+                            aria-label={`Eliminar ${marcador.nombre}`}
+                          >
+                            Borrar
+                          </button>
+                        </div>
+                        <select
+                          value={marcador.tipo}
+                          onChange={(e) => cambiarTipoMarcador(marcador, e.target.value)}
+                          aria-label={`Tipo de ${marcador.nombre}`}
+                          className="w-full rounded-lg border border-[#154682] bg-white px-2 py-1 text-xs text-[#154682] outline-none"
                         >
-                          Borrar
-                        </button>
+                          {Object.entries(TIPOS_ZONA_SENSIBLE).map(([clave, { etiqueta }]) => (
+                            <option key={clave} value={clave}>
+                              {etiqueta}
+                            </option>
+                          ))}
+                        </select>
                       </li>
                     );
                   })}
@@ -1572,7 +1629,8 @@ const MapaProyecto = () => {
         vista={vistaPrevia}
         descargando={descargando}
         error={errorDescarga}
-        onDescargar={descargarVistaPrevia}
+        onDescargar={() => descargarVistaPrevia("png")}
+        onDescargarPdf={proyecto.modeloCalculo === MODELO_CNOSSOS ? () => descargarVistaPrevia("pdf") : undefined}
         onCerrar={cerrarVistaPrevia}
       />
 

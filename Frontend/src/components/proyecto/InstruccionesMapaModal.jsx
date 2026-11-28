@@ -24,7 +24,7 @@ const pasos = [
   },
   {
     titulo: "5. Añadir marcadores",
-    texto: "Haz clic en \"Añadir marcador\" y luego en el mapa para colocar un punto de referencia.",
+    texto: "Haz clic en \"Añadir marcador\", elige si es un colegio, hospital o sala cuna, y luego haz clic en el mapa. Estos marcadores son zonas sensibles: el informe PDF compara el ruido que les llega con el nivel ideal de cada tipo.",
   },
   {
     titulo: "6. Buscar una ubicación",
@@ -62,7 +62,7 @@ const pasosCNOSSOS = [
   {
     titulo: "4. Editar, marcadores y búsqueda",
     texto:
-      "Haz clic en una calle para editarla o eliminarla. \"Añadir marcador\" coloca un punto de referencia, y el buscador acepta ciudades, direcciones o coordenadas (ej: -39.8142, -73.2459).",
+      "Haz clic en una calle para editarla o eliminarla. \"Añadir marcador\" coloca una zona sensible (colegio, hospital o sala cuna), y el buscador acepta ciudades, direcciones o coordenadas (ej: -39.8142, -73.2459).",
   },
   {
     titulo: "El modelo no se puede cambiar",

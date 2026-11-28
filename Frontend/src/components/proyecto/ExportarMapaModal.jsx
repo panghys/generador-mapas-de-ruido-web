@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
  * Vista previa de la imagen exportada, con las opciones de descargar o volver.
  * `vista` = { url, ancho, alto } (null/undefined = cerrado).
  */
-const ExportarMapaModal = ({ vista, descargando, error, onDescargar, onCerrar }) => {
+const ExportarMapaModal = ({ vista, descargando, error, onDescargar, onDescargarPdf, onCerrar }) => {
   useEffect(() => {
     if (!vista) return undefined;
     const alPresionarTecla = (evento) => {
@@ -62,6 +62,16 @@ const ExportarMapaModal = ({ vista, descargando, error, onDescargar, onCerrar })
           >
             {descargando ? "Descargando…" : "Descargar PNG"}
           </button>
+          {onDescargarPdf && (
+            <button
+              type="button"
+              onClick={onDescargarPdf}
+              disabled={descargando}
+              className="flex-1 border border-[#70adf7] px-3 py-2 text-sm font-semibold rounded-lg text-[#70adf7] hover:bg-[#70adf7]/10 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {descargando ? "Descargando…" : "Descargar PDF"}
+            </button>
+          )}
           <button
             type="button"
             onClick={onCerrar}

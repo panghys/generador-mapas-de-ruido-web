@@ -1,4 +1,5 @@
 import { ANCHO_BANDA_DB, NIVEL_CORTE_DB, NIVELES_RUIDO, obtenerColorRuido } from "./nivelesRuido.js";
+import { calcularEstadisticasRuido } from "./estadisticasRuido.js";
 import {
   calcularGrillaEnergia,
   convertirEnergiaANiveles,
@@ -130,7 +131,7 @@ const dibujarSuperficieRuido = (ctx, vista, calles, zona) => {
   const { zoom, ancho, alto, origenX, origenY } = vista;
   const proyeccion = crearProyeccionParaCalles(calles);
   const fuentes = prepararFuentes(calles, proyeccion);
-  if (fuentes.length === 0) return;
+  if (fuentes.length === 0) return null;
 
   let celda = 1;
   while ((ancho / celda) * (alto / celda) > MAX_CELDAS) celda += 1;
@@ -186,6 +187,19 @@ const dibujarSuperficieRuido = (ctx, vista, calles, zona) => {
   ctx.strokeStyle = COLOR_TEXTO;
   ctx.stroke();
   ctx.restore();
+
+  return { niveles, columnas, filas, celda };
+};
+
+const calcularEstadisticasDeVista = (grilla, vista, calles, zona, zonasSensibles) => {
+  if (!grilla) return null;
+  const { zoom, origenX, origenY } = vista;
+  const poligonoPx = zona.map(([lat, lng]) => [lngAX(lng, zoom) - origenX, latAY(lat, zoom) - origenY]);
+  const metrosPorPxEnFila = (fila) => {
+    const lat = yALat(origenY + (fila + 0.5) * grilla.celda, zoom);
+    return (40075016.686 * Math.cos((lat * Math.PI) / 180)) / mundoPx(zoom);
+  };
+  return calcularEstadisticasRuido({ ...grilla, calles, poligonoPx, metrosPorPxEnFila, zonasSensibles });
 };
 
 const dibujarEscala = (ctx, { zoom, alto, origenY }, x, y) => {
@@ -378,7 +392,13 @@ const descargarBlob = (blob, archivo) => {
 };
 
 const EXPORTADORES = {
-  png: async (canvas, base) => descargarBlob(await canvasABlob(canvas, "image/png"), `${base}.png`),
+  png: async ({ canvas, nombreArchivo }) =>
+    descargarBlob(await canvasABlob(canvas, "image/png"), `${nombreArchivo}.png`),
+  pdf: async ({ canvas, nombreArchivo, meta, estadisticas }) => {
+    const { construirInformePdf } = await import("./informePdf.js");
+    const pdf = construirInformePdf({ canvas, meta, estadisticas });
+    descargarBlob(pdf.output("blob"), `${nombreArchivo}.pdf`);
+  },
 };
 
 export const FORMATOS_EXPORTACION = Object.keys(EXPORTADORES);
@@ -401,7 +421,7 @@ const nombreBase = (nombre) => {
  * @param {number[][]} opciones.zona 
  * @returns {Promise<{canvas: HTMLCanvasElement, nombreArchivo: string, ancho: number, alto: number}>}
  */
-export async function generarMapaRuido({ nombre, calles, zona }) {
+export async function generarMapaRuido({ nombre, calles, zona, modelo, ubicacion, zonasSensibles = [] }) {
   if (!Array.isArray(zona) || zona.length < 3) throw new Error("El proyecto no tiene una zona delimitada.");
   if (!Array.isArray(calles) || calles.length === 0) throw new Error("No hay calles con tráfico para graficar.");
 
@@ -416,7 +436,8 @@ export async function generarMapaRuido({ nombre, calles, zona }) {
   base.width = vista.ancho;
   base.height = vista.alto;
   base.getContext("2d").drawImage(mapa, 0, 0);
-  dibujarSuperficieRuido(ctxMapa, vista, calles, zona);
+  const grilla = dibujarSuperficieRuido(ctxMapa, vista, calles, zona);
+  const estadisticas = calcularEstadisticasDeVista(grilla, vista, calles, zona, zonasSensibles);
   dibujarEscala(ctxMapa, vista, 20, vista.alto - 20);
   ctxMapa.strokeStyle = COLOR_TEXTO;
   ctxMapa.lineWidth = 4;
@@ -434,14 +455,21 @@ export async function generarMapaRuido({ nombre, calles, zona }) {
   ctx.drawImage(mapa, 0, ALTO_CABECERA);
   dibujarLeyenda(ctx, vista.ancho, ALTO_CABECERA, ANCHO_LEYENDA, vista.alto, { base, vista, calles, zona });
 
-  return { canvas: lienzo, nombreArchivo: nombreBase(nombre), ancho: anchoTotal, alto: altoTotal };
+  return {
+    canvas: lienzo,
+    nombreArchivo: nombreBase(nombre),
+    ancho: anchoTotal,
+    alto: altoTotal,
+    estadisticas,
+    meta: { nombre: nombre || "Mapa de ruido", modelo: modelo || null, ubicacion: ubicacion || "" },
+  };
 }
 
 export async function crearUrlVistaPrevia({ canvas }) {
   return URL.createObjectURL(await canvasABlob(canvas, "image/png"));
 }
-export async function descargarMapaRuido({ canvas, nombreArchivo }, formato = "png") {
+export async function descargarMapaRuido(resultado, formato = "png") {
   const exportador = EXPORTADORES[formato];
   if (!exportador) throw new Error(`Formato de exportación no soportado: ${formato}`);
-  await exportador(canvas, nombreArchivo);
+  await exportador(resultado);
 }
