@@ -95,6 +95,9 @@ export async function updateProject_(id, usuarioId, cambios) {
         await Street.destroy({ where: { proyecto_id: project.id }, transaction });
       }
       Object.assign(project, cambios, { fecha_modificacion: new Date() });
+      if (cambios.zona === null) {
+        project.zonasSensibles = [];
+      }
       await project.save({ transaction });
     });
 

@@ -6,6 +6,56 @@ import {
   deleteProject_,
 } from "../persintence/repository/project.repository.js";
 
+const TIPOS_ZONA_SENSIBLE = new Set(["colegio", "hospital", "sala_cuna"]);
+const MAX_ZONAS_SENSIBLES = 100;
+
+function normalizarZonasSensibles(zonas) {
+  if (!Array.isArray(zonas)) {
+    throw new Error("zonasSensibles debe ser un arreglo.");
+  }
+  if (zonas.length > MAX_ZONAS_SENSIBLES) {
+    throw new Error(`Se permiten como máximo ${MAX_ZONAS_SENSIBLES} zonas sensibles por proyecto.`);
+  }
+
+  return zonas.map((zona, indice) => {
+    if (!zona || typeof zona !== "object") {
+      throw new Error(`La zona sensible ${indice + 1} no es válida.`);
+    }
+
+    const tipo = String(zona.tipo ?? "").trim();
+    if (!TIPOS_ZONA_SENSIBLE.has(tipo)) {
+      throw new Error(`La zona sensible ${indice + 1} tiene un tipo no permitido.`);
+    }
+
+    const nombre = String(zona.nombre ?? "").trim();
+    if (!nombre) {
+      throw new Error(`La zona sensible ${indice + 1} requiere un nombre.`);
+    }
+    if (nombre.length > 60) {
+      throw new Error(`El nombre de la zona sensible ${indice + 1} no puede superar los 60 caracteres.`);
+    }
+
+    const lat = Number(zona.lat);
+    const lng = Number(zona.lng);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 ||
+      lat > 90 ||
+      lng < -180 ||
+      lng > 180
+    ) {
+      throw new Error(`La zona sensible ${indice + 1} tiene coordenadas inválidas.`);
+    }
+
+    const id = typeof zona.id === "string" || typeof zona.id === "number"
+      ? String(zona.id).trim().slice(0, 64)
+      : "";
+
+    return { ...(id ? { id } : {}), nombre, tipo, lat, lng };
+  });
+}
+
 export function getProjects(req, res) {
   getProjectsByUser_(req.user.id).then(
     (data) => res.status(200).json({ status: true, data }),
@@ -49,7 +99,7 @@ export function getProject(req, res) {
 
 export function updateProject(req, res) {
   const { id } = req.params;
-  const { nombre, descripcion, region, comuna, estado, zona, es_publico } = req.body;
+  const { nombre, descripcion, region, comuna, estado, zona, zonasSensibles, es_publico } = req.body;
 
   // Actualización parcial: solo se tocan los campos que vinieron en el body.
   // "zona" acepta null explícito (para borrar la zona delimitada).
@@ -64,6 +114,13 @@ export function updateProject(req, res) {
     cambios.es_publico = es_publico;
   }
   if (zona !== undefined) cambios.zona = zona;
+  if (zonasSensibles !== undefined) {
+    try {
+      cambios.zonasSensibles = normalizarZonasSensibles(zonasSensibles);
+    } catch (error) {
+      return res.status(400).json({ status: false, error: error.message });
+    }
+  }
 
   updateProject_(id, req.user.id, cambios).then(
     (data) => res.status(200).json({ status: true, data }),

@@ -49,6 +49,11 @@ export const Project = sequelize.define(
       type: DataTypes.JSON,
       allowNull: true,
     },
+    zonasSensibles: {
+      type: DataTypes.JSON,
+      allowNull: true,
+      defaultValue: [],
+    },
   },
   {
     timestamps: false,

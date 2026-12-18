@@ -5,7 +5,7 @@ import "leaflet/dist/leaflet.css";
 import { socket } from "../config/socket.js";
 import booleanWithin from "@turf/boolean-within";
 import buffer from "@turf/buffer";
-import { lineString, polygon as turfPolygon } from "@turf/helpers";
+import { lineString, point, polygon as turfPolygon } from "@turf/helpers";
 import EstadoBadge from "./EstadoBadge";
 import clientAxios from "../config/clienteAxios";
 import CalleModal from "./CalleModal";
@@ -17,7 +17,13 @@ import MensajeModal from "./MensajeModal";
 import { crearUrlVistaPrevia, descargarMapaRuido, generarMapaRuido } from "./exportarMapaRuido";
 import { describirCalleParaInforme, TIPOS_ZONA_SENSIBLE } from "./estadisticasRuido";
 import { obtenerNivelEmisionCalle, obtenerBandasCalle } from "./ruidoPropagacion";
-import { calcularNivelEmision25, NOMBRE_MODELO, MODELO_RLS90, MODELO_CNOSSOS } from "./modeloRuido";
+import { calcularNivelEmision25, NOMBRE_MODELO, MODELO_RLS90 } from "./modeloRuido";
+import {
+  crearIconoZonaSensible,
+  crearIdZonaSensible,
+  normalizarZonasSensibles,
+  serializarZonasSensibles,
+} from "./zonasSensibles";
 import "@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css";
 import "@geoman-io/leaflet-geoman-free";
 import ColaboradoresModal from "./ColaboradoresModal.jsx";
@@ -79,6 +85,19 @@ const calleEstaDentroDeZona = (trazoGeoJSON, zonaGeoJSON) => {
     const area = turfPolygon(zonaGeoJSON.coordinates);
     const areaConTolerancia = buffer(area, TOLERANCIA_BORDE_ZONA_METROS, { units: "meters" });
     return booleanWithin(linea, areaConTolerancia);
+  } catch (err) {
+    return false;
+  }
+};
+
+const puntoEstaDentroDeZona = (lat, lng, zonaGeoJSON) => {
+  if (!zonaGeoJSON?.coordinates) return false;
+
+  try {
+    const ubicacion = point([lng, lat]);
+    const area = turfPolygon(zonaGeoJSON.coordinates);
+    const areaConTolerancia = buffer(area, TOLERANCIA_BORDE_ZONA_METROS, { units: "meters" });
+    return booleanWithin(ubicacion, areaConTolerancia);
   } catch (err) {
     return false;
   }
@@ -210,8 +229,6 @@ const crearCalleDobleTrazo = (latlngs, estiloCentro = {}) => {
 const VISTA_INICIAL_SIN_ZONA = { centro: [-35.6751, -71.543], zoom: 4 };
 
 const TIPO_MARCADOR_INICIAL = "colegio";
-const contadoresMarcadoresIniciales = () =>
-  Object.fromEntries(Object.keys(TIPOS_ZONA_SENSIBLE).map((tipo) => [tipo, 0]));
 
 const MapaProyecto = () => {
   const usuarioActual = obtenerUsuarioActual();
@@ -268,7 +285,7 @@ const MapaProyecto = () => {
 
   const [tipoMarcador, setTipoMarcador] = useState(TIPO_MARCADOR_INICIAL);
   const [nombreMarcador, setNombreMarcador] = useState("");
-  const contadoresMarcadoresRef = useRef(contadoresMarcadoresIniciales());
+  const [guardandoZonasSensibles, setGuardandoZonasSensibles] = useState(false);
   const [instruccionesAbiertas, setInstruccionesAbiertas] = useState(false);
   const [mensajeModal, setMensajeModal] = useState(null);
 
@@ -286,6 +303,71 @@ const MapaProyecto = () => {
 
   const modoOcupado =
     delimitando !== null || editandoZona || modalCalleAbierto || trazoPendiente !== null;
+
+  const aplicarMarcadores = (siguientes) => {
+    marcadoresRef.current = siguientes;
+    setMarcadores(siguientes);
+  };
+
+  const guardarZonasSensiblesEnServidor = async (siguientes) => {
+    const payload = serializarZonasSensibles(siguientes);
+    const { data } = await clientAxios.put(`/proyectos/${proyectoId}`, {
+      zonasSensibles: payload,
+    });
+    const guardadas = Array.isArray(data?.data?.zonasSensibles)
+      ? data.data.zonasSensibles
+      : payload;
+    setProyecto((actual) => (actual ? { ...actual, zonasSensibles: guardadas } : actual));
+    socket.emit("zonas_sensibles_actualizadas", {
+      proyectoId,
+      zonasSensibles: guardadas,
+      usuario: usuarioActual,
+    });
+    return guardadas;
+  };
+
+  const sincronizarZonasSensiblesRemotas = (zonasEntrantes) => {
+    const normalizadas = normalizarZonasSensibles(zonasEntrantes);
+    setProyecto((actual) =>
+      actual ? { ...actual, zonasSensibles: normalizadas } : actual
+    );
+    const map = mapInstance.current;
+    if (!map) return;
+    const existentesPorId = new Map(
+      marcadoresRef.current.map((marcador) => [String(marcador.id), marcador])
+    );
+
+    const siguientes = normalizadas.map((datos) => {
+      const existente = existentesPorId.get(String(datos.id));
+      if (!existente) {
+        const layer = L.marker([datos.lat, datos.lng], {
+          icon: crearIconoZonaSensible(datos.tipo),
+        }).addTo(map);
+        registrarHoverMarcador(layer);
+        return { ...datos, layer };
+      }
+
+      existentesPorId.delete(String(datos.id));
+      existente.layer.setLatLng([datos.lat, datos.lng]);
+      if (existente.tipo !== datos.tipo) {
+        existente.layer.setIcon(crearIconoZonaSensible(datos.tipo));
+      }
+      return {
+        ...existente,
+        nombre: datos.nombre,
+        tipo: datos.tipo,
+        lat: datos.lat,
+        lng: datos.lng,
+        nombreAutomatico: datos.nombreAutomatico,
+        numeroAuto: datos.numeroAuto,
+      };
+    });
+
+    for (const retirado of existentesPorId.values()) {
+      if (map.hasLayer(retirado.layer)) map.removeLayer(retirado.layer);
+    }
+    aplicarMarcadores(siguientes);
+  };
 
   const liberarVistaPrevia = useCallback(() => {
     if (urlVistaPreviaRef.current) URL.revokeObjectURL(urlVistaPreviaRef.current);
@@ -308,10 +390,7 @@ const MapaProyecto = () => {
         nombre: proyecto.nombre,
         calles: construirFuentesRuido(calles, proyecto.modeloCalculo),
         zona: polygonALatLngs(proyecto.zona),
-        zonasSensibles: marcadores.map((marcador) => {
-          const posicion = marcador.layer.getLatLng();
-          return { nombre: marcador.nombre, tipo: marcador.tipo, lat: posicion.lat, lng: posicion.lng };
-        }),
+        zonasSensibles: serializarZonasSensibles(marcadores),
         modelo: proyecto.modeloCalculo,
         ubicacion: [proyecto.comuna, proyecto.region].filter(Boolean).join(", "),
       });
@@ -468,6 +547,10 @@ const MapaProyecto = () => {
       });
     };
 
+    const alRecibirZonasSensibles = ({ zonasSensibles }) => {
+      sincronizarZonasSensiblesRemotas(zonasSensibles);
+    };
+
     socket.on("actualizar_presencia", alActualizarPresencia);
     socket.on("nueva_actividad", alRecibirActividad);
     socket.on("estado_bloqueos", alRecibirBloqueos);
@@ -475,6 +558,7 @@ const MapaProyecto = () => {
     socket.on("calle_liberada", alLiberarCalle);
     socket.on("bloqueo_rechazado", alRechazarBloqueo);
     socket.on("calle_sincronizada", alSincronizarCalle);
+    socket.on("zonas_sensibles_sincronizadas", alRecibirZonasSensibles);
 
     if (socketCleanupTimerRef.current !== null) {
       clearTimeout(socketCleanupTimerRef.current);
@@ -508,6 +592,7 @@ const MapaProyecto = () => {
       socket.off("calle_liberada", alLiberarCalle);
       socket.off("bloqueo_rechazado", alRechazarBloqueo);
       socket.off("calle_sincronizada", alSincronizarCalle);
+      socket.off("zonas_sensibles_sincronizadas", alRecibirZonasSensibles);
 
       socketCleanupTimerRef.current = setTimeout(() => {
         socketCleanupTimerRef.current = null;
@@ -602,6 +687,15 @@ const MapaProyecto = () => {
       zonaLayerRef.current = capaZona;
       map.fitBounds(capaZona.getBounds(), { padding: [30, 30] });
     }
+
+    const marcadoresCargados = normalizarZonasSensibles(proyecto.zonasSensibles).map((datos) => {
+      const layer = L.marker([datos.lat, datos.lng], {
+        icon: crearIconoZonaSensible(datos.tipo),
+      }).addTo(map);
+      registrarHoverMarcador(layer);
+      return { ...datos, layer };
+    });
+    aplicarMarcadores(marcadoresCargados);
 
     setCargandoCalles(true);
 
@@ -737,14 +831,63 @@ const MapaProyecto = () => {
 
       if (e.shape === "Marker") {
         const marcador = e.layer;
+
+        if (!proyecto.zona) {
+          marcador.remove();
+          setMensajeModal({
+            titulo: "Falta la zona",
+            mensaje: "Primero debes delimitar la zona del proyecto antes de añadir zonas sensibles.",
+          });
+          setDelimitando(null);
+          return;
+        }
+
+        const posicion = marcador.getLatLng();
+        if (!puntoEstaDentroDeZona(posicion.lat, posicion.lng, proyecto.zona)) {
+          marcador.remove();
+          setMensajeModal({
+            titulo: "Zona sensible fuera del proyecto",
+            mensaje: "La zona sensible debe ubicarse dentro del perímetro delimitado del proyecto.",
+          });
+          setDelimitando(null);
+          return;
+        }
+
+        marcador.setIcon(crearIconoZonaSensible(tipoMarcador));
         registrarHoverMarcador(marcador);
+
         const nombrePersonalizado = nombreMarcador.trim();
-        const nombre = nombrePersonalizado || generarNombreMarcador(tipoMarcador);
-        setMarcadores((actuales) => [
-          ...actuales,
-          { layer: marcador, tipo: tipoMarcador, nombre, nombreAutomatico: !nombrePersonalizado },
-        ]);
+        const actuales = marcadoresRef.current;
+        const auto = nombrePersonalizado ? null : generarNombreMarcador(tipoMarcador, actuales);
+        const nombre = nombrePersonalizado || auto.nombre;
+        const nuevo = {
+          id: crearIdZonaSensible(),
+          layer: marcador,
+          tipo: tipoMarcador,
+          nombre,
+          nombreAutomatico: !nombrePersonalizado,
+          numeroAuto: auto?.numero ?? null,
+        };
+        const siguientes = [...actuales, nuevo];
+
         setNombreMarcador("");
+        setGuardandoZonasSensibles(true);
+        guardarZonasSensiblesEnServidor(siguientes)
+          .then(() => {
+            aplicarMarcadores(siguientes);
+          })
+          .catch((error) => {
+            if (mapInstance.current?.hasLayer(marcador)) {
+              mapInstance.current.removeLayer(marcador);
+            }
+            setMensajeModal({
+              titulo: "No se pudo guardar la zona sensible",
+              mensaje:
+                error.response?.data?.error ||
+                "Ocurrió un error al guardar la zona sensible. Intenta nuevamente.",
+            });
+          })
+          .finally(() => setGuardandoZonasSensibles(false));
       }
 
       setDelimitando(null);
@@ -804,13 +947,25 @@ const MapaProyecto = () => {
     if (!zonaLayerRef.current) return;
 
     try {
-      await clientAxios.put(`/proyectos/${proyectoId}`, { zona: null });
+      await clientAxios.put(`/proyectos/${proyectoId}`, { zona: null, zonasSensibles: [] });
       mapInstance.current.removeLayer(zonaLayerRef.current);
       zonaLayerRef.current = null;
       callesRef.current.forEach((calle) => mapInstance.current.removeLayer(calle.layer));
       quitarResaltadoCalle();
       setCalles([]);
-      setProyecto((actual) => ({ ...actual, zona: null }));
+      quitarHover();
+      marcadoresRef.current.forEach((marcador) => {
+        if (mapInstance.current?.hasLayer(marcador.layer)) {
+          mapInstance.current.removeLayer(marcador.layer);
+        }
+      });
+      aplicarMarcadores([]);
+      setProyecto((actual) => ({ ...actual, zona: null, zonasSensibles: [] }));
+      socket.emit("zonas_sensibles_actualizadas", {
+        proyectoId,
+        zonasSensibles: [],
+        usuario: usuarioActual,
+      });
     } catch (err) {
       setMensajeModal({
         titulo: "No se pudo borrar la zona",
@@ -821,15 +976,35 @@ const MapaProyecto = () => {
 
   const pedirBorrarMarcador = (marcador) => {
     setMensajeModal({
-      titulo: "Eliminar marcador",
-      mensaje: "¿Deseas eliminar este marcador del mapa?",
-      textoConfirmar: "Eliminar marcador",
-      onConfirmar: () => {
-        quitarHover();
-        if (mapInstance.current?.hasLayer(marcador.layer)) {
-          mapInstance.current.removeLayer(marcador.layer);
+      titulo: "Eliminar zona sensible",
+      mensaje: "¿Deseas eliminar esta zona sensible del mapa?",
+      textoConfirmar: "Eliminar zona sensible",
+      onConfirmar: async () => {
+        if (guardandoZonasSensibles) return;
+        const actuales = marcadoresRef.current;
+        const objetivo =
+          actuales.find((actual) => String(actual.id) === String(marcador.id)) || marcador;
+        const siguientes = actuales.filter(
+          (actual) => String(actual.id) !== String(objetivo.id)
+        );
+        setGuardandoZonasSensibles(true);
+        try {
+          await guardarZonasSensiblesEnServidor(siguientes);
+          quitarHover();
+          if (mapInstance.current?.hasLayer(objetivo.layer)) {
+            mapInstance.current.removeLayer(objetivo.layer);
+          }
+          aplicarMarcadores(siguientes);
+        } catch (error) {
+          setMensajeModal({
+            titulo: "No se pudo eliminar la zona sensible",
+            mensaje:
+              error.response?.data?.error ||
+              "Ocurrió un error al eliminar la zona sensible. Intenta nuevamente.",
+          });
+        } finally {
+          setGuardandoZonasSensibles(false);
         }
-        setMarcadores((actuales) => actuales.filter((actual) => actual !== marcador));
       },
     });
   };
@@ -1115,16 +1290,50 @@ const MapaProyecto = () => {
     }
   };
 
-  const generarNombreMarcador = (tipo) => {
-    contadoresMarcadoresRef.current[tipo] += 1;
-    return `${TIPOS_ZONA_SENSIBLE[tipo].etiqueta} ${contadoresMarcadoresRef.current[tipo]}`;
+  // Genera el nombre automático sin mutar el contador global. La numeración se
+  // calcula a partir de los marcadores existentes para evitar saltos cuando el
+  // usuario solo cambia el tipo en el selector (antes cada cambio sumaba +1).
+  const generarNombreMarcador = (tipo, actuales = marcadores) => {
+    const usados = new Set(
+      actuales
+        .filter((m) => m.nombreAutomatico && m.tipo === tipo && Number.isFinite(m.numeroAuto))
+        .map((m) => m.numeroAuto)
+    );
+    let numero = 1;
+    while (usados.has(numero)) numero += 1;
+    return { nombre: `${TIPOS_ZONA_SENSIBLE[tipo].etiqueta} ${numero}`, numero };
   };
 
-  const cambiarTipoMarcador = (marcador, tipo) => {
-    const nombre = marcador.nombreAutomatico ? generarNombreMarcador(tipo) : marcador.nombre;
-    setMarcadores((actuales) =>
-      actuales.map((actual) => (actual === marcador ? { ...actual, tipo, nombre } : actual))
+  const cambiarTipoMarcador = async (marcador, tipo) => {
+    if (marcador.tipo === tipo || guardandoZonasSensibles) return;
+    const actuales = marcadoresRef.current;
+    const actual = actuales.find((item) => String(item.id) === String(marcador.id)) || marcador;
+    const auto = actual.nombreAutomatico ? generarNombreMarcador(tipo, actuales) : null;
+    const actualizado = {
+      ...actual,
+      tipo,
+      nombre: auto ? auto.nombre : actual.nombre,
+      numeroAuto: auto ? auto.numero : actual.numeroAuto,
+    };
+    const siguientes = actuales.map((item) =>
+      String(item.id) === String(actual.id) ? actualizado : item
     );
+
+    setGuardandoZonasSensibles(true);
+    try {
+      await guardarZonasSensiblesEnServidor(siguientes);
+      actual.layer.setIcon(crearIconoZonaSensible(tipo));
+      aplicarMarcadores(siguientes);
+    } catch (error) {
+      setMensajeModal({
+        titulo: "No se pudo actualizar la zona sensible",
+        mensaje:
+          error.response?.data?.error ||
+          "Ocurrió un error al actualizar la zona sensible. Intenta nuevamente.",
+      });
+    } finally {
+      setGuardandoZonasSensibles(false);
+    }
   };
 
   const MENSAJE_FORMATO =
@@ -1345,7 +1554,7 @@ const MapaProyecto = () => {
                 <span className="h-2 w-2 animate-pulse rounded-full bg-[#1C5DAC]" />
                 {delimitando === "area" && "Modo delimitación de zona activo"}
                 {delimitando === "calle" && "Modo trazado de calle activo: Termina el trazado con Enter o con doble click"}
-                {delimitando === "mark" && "Modo marcador activo: haz clic en el mapa para colocarlo"}
+                {delimitando === "mark" && "Modo zona sensible activo: haz clic en el mapa para colocarla"}
               </div>
             )}
 
@@ -1477,19 +1686,24 @@ const MapaProyecto = () => {
 
             <button
               onClick={() => setDelimitando((actual) => (actual === "mark" ? null : "mark"))}
-              disabled={modoOcupado && delimitando !== "mark"}
+              disabled={
+                !proyecto.zona ||
+                guardandoZonasSensibles ||
+                (modoOcupado && delimitando !== "mark")
+              }
+              title={!proyecto.zona ? "Primero delimita una zona" : undefined}
               className={`w-full px-2 py-2 text-sm font-semibold rounded-lg transition-colors ${
                 delimitando === "mark"
                   ? "bg-[#154682] text-[#70adf7] ring-2 ring-[#1C5DAC]"
                   : "bg-[#154682] text-white hover:opacity-90"
               } disabled:cursor-not-allowed disabled:opacity-40`}
             >
-              {delimitando === "mark" ? "Dejar de añadir marcador" : "Añadir marcador"}
+              {delimitando === "mark" ? "Dejar de añadir zona sensible" : "Añadir zona sensible"}
             </button>
 
             {delimitando === "mark" && (
               <div className="border border-slate-300 bg-white/70 rounded-lg p-4">
-                <h2 className="mb-3 text-sm font-semibold">Parámetros del marcador</h2>
+                <h2 className="mb-3 text-sm font-semibold">Parámetros de la zona sensible</h2>
                 <label className="mb-3 flex flex-col gap-1 text-sm">
                   <span>Tipo de zona sensible</span>
                   <select
@@ -1504,6 +1718,10 @@ const MapaProyecto = () => {
                     ))}
                   </select>
                 </label>
+                <p className="mb-3 text-xs text-[#4B5563]">
+                  Nivel de referencia: {TIPOS_ZONA_SENSIBLE[tipoMarcador].nivelReferenciaDb} dB(A).
+                  El informe compara el ruido recibido en el punto con este valor.
+                </p>
                 <label className="flex flex-col gap-1 text-sm">
                   <span>Nombre (opcional)</span>
                   <input
@@ -1520,17 +1738,20 @@ const MapaProyecto = () => {
 
             <div className="border border-slate-300 bg-white/70 p-3 rounded-lg">
               <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-[#052B59]">
-                Marcadores ({marcadores.length})
+                Zonas sensibles ({marcadores.length})
               </h2>
+              {guardandoZonasSensibles && (
+                <p className="mb-2 text-xs text-[#4B5563]">Guardando cambios...</p>
+              )}
               {marcadores.length === 0 ? (
-                <p className="text-xs text-[#4B5563]">Aún no hay marcadores.</p>
+                <p className="text-xs text-[#4B5563]">Aún no hay zonas sensibles.</p>
               ) : (
                 <ul className="flex flex-col gap-2">
-                  {marcadores.map((marcador, indice) => {
+                  {marcadores.map((marcador) => {
                     const posicion = marcador.layer.getLatLng();
                     return (
                       <li
-                        key={indice}
+                        key={marcador.id}
                         className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-2"
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -1542,7 +1763,8 @@ const MapaProyecto = () => {
                           <button
                             type="button"
                             onClick={() => pedirBorrarMarcador(marcador)}
-                            className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+                            disabled={guardandoZonasSensibles}
+                            className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                             aria-label={`Eliminar ${marcador.nombre}`}
                           >
                             Borrar
@@ -1551,8 +1773,9 @@ const MapaProyecto = () => {
                         <select
                           value={marcador.tipo}
                           onChange={(e) => cambiarTipoMarcador(marcador, e.target.value)}
+                          disabled={guardandoZonasSensibles}
                           aria-label={`Tipo de ${marcador.nombre}`}
-                          className="w-full rounded-lg border border-[#154682] bg-white px-2 py-1 text-xs text-[#154682] outline-none"
+                          className="w-full rounded-lg border border-[#154682] bg-white px-2 py-1 text-xs text-[#154682] outline-none disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {Object.entries(TIPOS_ZONA_SENSIBLE).map(([clave, { etiqueta }]) => (
                             <option key={clave} value={clave}>
@@ -1630,7 +1853,7 @@ const MapaProyecto = () => {
         descargando={descargando}
         error={errorDescarga}
         onDescargar={() => descargarVistaPrevia("png")}
-        onDescargarPdf={proyecto.modeloCalculo === MODELO_CNOSSOS ? () => descargarVistaPrevia("pdf") : undefined}
+        onDescargarPdf={() => descargarVistaPrevia("pdf")}
         onCerrar={cerrarVistaPrevia}
       />
 

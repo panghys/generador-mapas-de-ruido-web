@@ -6,7 +6,7 @@ import { ProjectRating } from "../models/ProjectRating.js";
 
 const publicado = { es_publico: true, estado: "listo" };
 const autor = { model: User, as: "propietario", attributes: ["id", "name"] };
-const atributosProyecto = ["id", "nombre", "descripcion", "comuna", "region", "zona", "estado", "es_publico", "modeloCalculo","fecha_modificacion"];
+const atributosProyecto = ["id", "nombre", "descripcion", "comuna", "region", "zona", "estado", "es_publico", "modeloCalculo", "zonasSensibles", "fecha_modificacion"];
 
 function serializarProyectoPublico(registro) {
   const objeto = registro.toJSON();

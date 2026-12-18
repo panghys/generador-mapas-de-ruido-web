@@ -23,8 +23,8 @@ const pasos = [
       "Ingresa en cada calle el tráfico contado durante 15 minutos. El mapa colorea las calles y muestra la superficie estimada; puedes ocultar esta capa desde la leyenda.",
   },
   {
-    titulo: "5. Añadir marcadores",
-    texto: "Haz clic en \"Añadir marcador\", elige si es un colegio, hospital o sala cuna, y luego haz clic en el mapa. Estos marcadores son zonas sensibles: el informe PDF compara el ruido que les llega con el nivel ideal de cada tipo.",
+    titulo: "5. Añadir zonas sensibles",
+    texto: "Haz clic en \"Añadir zona sensible\", elige si es un colegio, hospital o sala cuna, y luego haz clic dentro de la zona del proyecto. Estas zonas se guardan en el proyecto y el informe compara el ruido que reciben con el nivel de referencia de cada tipo.",
   },
   {
     titulo: "6. Buscar una ubicación",
@@ -60,9 +60,9 @@ const pasosCNOSSOS = [
       "El modal muestra el nivel estimado en dB(A) a 25 m de la calle, y ese valor define el color del trazo. La superficie de ruido suma la energía de todas las calles, banda por banda. Este modelo no incluye edificios, terreno ni atenuación urbana, por lo que el ruido alcanza distancias mayores que en RLS-90 y los valores no son directamente comparables entre ambos modelos.",
   },
   {
-    titulo: "4. Editar, marcadores y búsqueda",
+    titulo: "4. Editar, zonas sensibles y búsqueda",
     texto:
-      "Haz clic en una calle para editarla o eliminarla. \"Añadir marcador\" coloca una zona sensible (colegio, hospital o sala cuna), y el buscador acepta ciudades, direcciones o coordenadas (ej: -39.8142, -73.2459).",
+      "Haz clic en una calle para editarla o eliminarla. \"Añadir zona sensible\" coloca un colegio, hospital o sala cuna dentro del proyecto para comparar su nivel de ruido en el informe, y el buscador acepta ciudades, direcciones o coordenadas (ej: -39.8142, -73.2459).",
   },
   {
     titulo: "El modelo no se puede cambiar",

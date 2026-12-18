@@ -466,7 +466,14 @@ const celdaEstadoZona = (zona) => {
   if (zona.estado === "excede") {
     return { texto: `Excede +${numero(zona.diferencia)} dB`, peso: "semi", color: ROJO, punto: ROJO };
   }
-  if (zona.estado === "cumple") return { texto: "Cumple", peso: "semi", color: VERDE, punto: VERDE };
+  if (zona.estado === "cumple") {
+    const texto =
+      zona.diferencia === null
+        ? "Cumple (< 45 dB(A))"
+        : `Cumple ${numero(zona.diferencia)} dB`;
+    return { texto, peso: "semi", color: VERDE, punto: VERDE };
+  }
+  if (zona.estado === "sinDatos") return { texto: "Sin datos", color: SUAVE };
   return { texto: "Sin referencia", color: SUAVE };
 };
 
@@ -476,7 +483,7 @@ const dibujarZonasSensibles = (ctx, { estadisticas }) => {
     const { pdf } = ctx;
     fijarTexto(pdf, { tamano: 8.5 });
     const lineas = pdf.splitTextToSize(
-      "Este proyecto no tiene zonas sensibles registradas. Cuando se agreguen marcadores de colegio, hospital o sala cuna, se compara aquí el ruido que les llega con el nivel de referencia de cada tipo.",
+      "Este proyecto no tiene zonas sensibles registradas. Cuando se agreguen zonas sensibles de colegio, hospital o sala cuna en el mapa, se compara aquí el ruido que reciben con el nivel de referencia de cada tipo.",
       ANCHO_INTERIOR
     );
     seccion(ctx, { titulo: "Zonas sensibles", alto: lineas.length * 4 + 2 }, (x, y) => {
@@ -489,7 +496,7 @@ const dibujarZonasSensibles = (ctx, { estadisticas }) => {
   const excedidas = zonas.filter((z) => z.estado === "excede").length;
   dibujarTabla(ctx, {
     titulo: "Zonas sensibles",
-    subtitulo: `${excedidas} de ${zonas.length} ${zonas.length === 1 ? "zona supera" : "zonas superan"} su nivel de referencia. Niveles en dB(A).`,
+    subtitulo: `${excedidas} de ${zonas.length} ${zonas.length === 1 ? "zona supera" : "zonas superan"} su nivel de referencia. Niveles en dB(A); diferencia = recibido − referencia.`,
     columnas: COLUMNAS_ZONAS,
     filas: zonas,
     celdasDeFila: (zona, indice) => ({
@@ -497,16 +504,24 @@ const dibujarZonasSensibles = (ctx, { estadisticas }) => {
       nombre: zona.nombre,
       tipo: zona.tipo,
       calle: zona.calleNombre,
-      distancia: `${numero(zona.distanciaM, 0)} m`,
+      distancia: zona.distanciaM === null ? "-" : `${numero(zona.distanciaM, 0)} m`,
       recibido: {
-        texto: zona.nivelRecibido === null ? "< 45" : numero(zona.nivelRecibido),
+        texto:
+          zona.estado === "sinDatos"
+            ? "-"
+            : zona.nivelRecibido === null
+              ? "< 45"
+              : numero(zona.nivelRecibido),
         peso: "semi",
-        punto: zona.nivelRecibido === null ? null : hexARgb(obtenerColorRuido(zona.nivelRecibido).color),
+        punto:
+          zona.nivelRecibido === null
+            ? null
+            : hexARgb(obtenerColorRuido(zona.nivelRecibido).color),
       },
       referencia: zona.nivelReferencia === null ? "-" : numero(zona.nivelReferencia),
       estado: celdaEstadoZona(zona),
     }),
-    nota: "Recibido es el nivel que llega al marcador desde la calle más cercana, calculado con el mismo modelo del mapa; \"< 45\" indica un nivel inferior al mínimo representado. Referencia es el nivel ideal según el tipo de zona.",
+    nota: "Recibido es el nivel que llega al punto sumando energéticamente todas las calles, calculado con el mismo modelo y propagación del mapa; \"< 45\" indica un nivel inferior al mínimo representado. Referencia es el nivel ideal según el tipo de zona y la diferencia mostrada es recibido menos referencia (positiva = excede).",
   });
 };
 
