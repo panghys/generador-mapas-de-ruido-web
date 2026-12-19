@@ -5,10 +5,11 @@ import "leaflet/dist/leaflet.css";
 import clientAxios from "../config/clienteAxios";
 import CapaRuidoRaster from "./CapaRuidoRaster";
 import { NIVELES_RUIDO, obtenerColorRuido } from "./nivelesRuido";
-import { calcularNivelEmision25, MODELO_CNOSSOS } from "./modeloRuido";
+import { calcularNivelEmision25 } from "./modeloRuido";
 import { obtenerNivelEmisionCalle, obtenerBandasCalle } from "./ruidoPropagacion";
 import { crearUrlVistaPrevia, descargarMapaRuido, generarMapaRuido } from "./exportarMapaRuido";
-import { describirCalleParaInforme } from "./estadisticasRuido";
+import { describirCalleParaInforme, TIPOS_ZONA_SENSIBLE } from "./estadisticasRuido";
+import { crearIconoZonaSensible, normalizarZonasSensibles } from "./zonasSensibles";
 import ExportarMapaModal from "./ExportarMapaModal";
 import PeekRating from "../ui/PeekRating";
 
@@ -73,6 +74,13 @@ export default function MapaPublico() {
       L.polyline(calle.latlngs, { color: "#153C5B", weight: 6, opacity: 0.95, interactive: false }).addTo(mapa);
       L.polyline(calle.latlngs, { color, weight: 3, interactive: true })
         .bindPopup(`<strong>${escapar(calle.nombre_calle || "Calle sin nombre")}</strong><br/>${Number(calle.nivelRuidoCalculado || 0).toFixed(1)} dB(A)`)
+        .addTo(mapa);
+    });
+    normalizarZonasSensibles(proyecto.zonasSensibles).forEach((zona) => {
+      const definicion = TIPOS_ZONA_SENSIBLE[zona.tipo];
+      const referencia = definicion ? `${definicion.nivelReferenciaDb} dB(A)` : "sin referencia";
+      L.marker([zona.lat, zona.lng], { icon: crearIconoZonaSensible(zona.tipo) })
+        .bindPopup(`<strong>${escapar(zona.nombre)}</strong><br/>${escapar(definicion?.etiqueta || zona.tipo)} · Referencia ${referencia}`)
         .addTo(mapa);
     });
     return () => { mapa.remove(); mapaRef.current = null; };
@@ -143,6 +151,7 @@ export default function MapaPublico() {
         nombre: proyecto.nombre,
         calles: fuentes,
         zona: poligonoALatlng(proyecto.zona),
+        zonasSensibles: normalizarZonasSensibles(proyecto.zonasSensibles),
         modelo: proyecto.modeloCalculo,
         ubicacion: [proyecto.comuna, proyecto.region].filter(Boolean).join(", "),
       });
@@ -284,7 +293,7 @@ export default function MapaPublico() {
           </aside>
         </div>
       </div>
-      <ExportarMapaModal vista={vista} descargando={descargando} error={errorDescarga} onDescargar={() => descargar("png")} onDescargarPdf={proyecto.modeloCalculo === MODELO_CNOSSOS ? () => descargar("pdf") : undefined} onCerrar={cerrarVista} />
+      <ExportarMapaModal vista={vista} descargando={descargando} error={errorDescarga} onDescargar={() => descargar("png")} onDescargarPdf={() => descargar("pdf")} onCerrar={cerrarVista} />
     </main>
   );
 }

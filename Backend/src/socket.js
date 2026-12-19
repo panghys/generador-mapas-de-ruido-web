@@ -157,6 +157,21 @@ export function initSocket(server) {
       });
     });
 
+    // 5b. Zonas sensibles actualizadas
+    socket.on("zonas_sensibles_actualizadas", ({ proyectoId, zonasSensibles, usuario }) => {
+      const room = `proyecto_${proyectoId}`;
+      socket.to(room).emit("zonas_sensibles_sincronizadas", {
+        zonasSensibles: Array.isArray(zonasSensibles) ? zonasSensibles : [],
+      });
+      io.to(room).emit("nueva_actividad", {
+        id: `${Date.now()}_zonas`,
+        tipo: "edicion",
+        usuario: usuario?.name || socket.data.usuario?.name || "Un usuario",
+        descripcion: "actualizó las zonas sensibles del mapa",
+        timestamp: Date.now(),
+      });
+    });
+
     // 6. Oñemboty jave conexión (desconexión)
     socket.on("disconnect", () => {
       const { proyectoId } = socket.data;

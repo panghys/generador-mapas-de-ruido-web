@@ -1,5 +1,5 @@
 import { ANCHO_BANDA_DB, NIVEL_CORTE_DB, NIVELES_RUIDO, obtenerColorRuido } from "./nivelesRuido.js";
-import { calcularEstadisticasRuido } from "./estadisticasRuido.js";
+import { calcularEstadisticasRuido, TIPOS_ZONA_SENSIBLE } from "./estadisticasRuido.js";
 import {
   calcularGrillaEnergia,
   convertirEnergiaANiveles,
@@ -127,6 +127,51 @@ const trazarZona = (ctx, zona, { zoom, origenX, origenY }) => {
 
 const hexARgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 
+const colorZonaSensible = (tipo) => TIPOS_ZONA_SENSIBLE[tipo]?.color || "#334155";
+
+const dibujarZonasSensiblesEnMapa = (ctx, vista, zonasSensibles) => {
+  const { zoom, ancho, alto, origenX, origenY } = vista;
+  for (const zona of zonasSensibles) {
+    const lat = Number(zona?.lat);
+    const lng = Number(zona?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const x = lngAX(lng, zoom) - origenX;
+    const y = latAY(lat, zoom) - origenY;
+    if (x < -40 || x > ancho + 40 || y < -40 || y > alto + 40) continue;
+
+    const color = colorZonaSensible(zona.tipo);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, 12, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.95)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+
+    const nombreOriginal =
+      String(zona.nombre || TIPOS_ZONA_SENSIBLE[zona.tipo]?.etiqueta || "Zona sensible").trim();
+    const nombre =
+      nombreOriginal.length > 28 ? `${nombreOriginal.slice(0, 27)}…` : nombreOriginal;
+    ctx.font = `600 20px ${FUENTE}`;
+    ctx.textBaseline = "middle";
+    const anchoTexto = ctx.measureText(nombre).width;
+    let tx = x + 18;
+    if (tx + anchoTexto + 20 > ancho - 8) tx = x - 18 - anchoTexto - 12;
+    tx = Math.max(8, Math.min(tx, ancho - anchoTexto - 20));
+    const ty = Math.max(22, Math.min(y - 14, alto - 22));
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    ctx.fillRect(tx - 6, ty - 14, anchoTexto + 12, 28);
+    ctx.fillStyle = COLOR_TEXTO;
+    ctx.fillText(nombre, tx, ty);
+    ctx.restore();
+  }
+};
+
 const dibujarSuperficieRuido = (ctx, vista, calles, zona) => {
   const { zoom, ancho, alto, origenX, origenY } = vista;
   const proyeccion = crearProyeccionParaCalles(calles);
@@ -244,7 +289,7 @@ const ajustarTexto = (ctx, texto, anchoMax) => {
   if (actual) lineas.push(actual);
   return lineas;
 };
-const dibujarMiniMapa = (ctx, { base, vista, calles, zona }, x, y, ancho, alto) => {
+const dibujarMiniMapa = (ctx, { base, vista, calles, zona, zonasSensibles = [] }, x, y, ancho, alto) => {
   const escala = Math.min(ancho / vista.ancho, alto / vista.alto);
   const w = vista.ancho * escala;
   const h = vista.alto * escala;
@@ -285,6 +330,20 @@ const dibujarMiniMapa = (ctx, { base, vista, calles, zona }, x, y, ancho, alto) 
     ctx.strokeStyle = obtenerColorRuido(nivel).color;
     ctx.lineWidth = 3 / escala;
     ctx.stroke();
+  }
+  for (const zonaSensible of zonasSensibles) {
+    const lat = Number(zonaSensible?.lat);
+    const lng = Number(zonaSensible?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const [px, py] = aPunto([lat, lng]);
+    ctx.beginPath();
+    ctx.arc(px, py, 7 / escala, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px, py, 4.5 / escala, 0, Math.PI * 2);
+    ctx.fillStyle = colorZonaSensible(zonaSensible.tipo);
+    ctx.fill();
   }
   ctx.restore();
 
@@ -341,8 +400,27 @@ const dibujarLeyenda = (ctx, x, y, ancho, alto, mini) => {
     ny += 22;
   }
 
+  let zy = ny + 10;
+  ctx.textBaseline = "top";
+  ctx.fillStyle = COLOR_TEXTO;
+  ctx.font = `600 16px ${FUENTE}`;
+  ctx.fillText("Zonas sensibles", x + margen, zy);
+  zy += 22;
+  ctx.textBaseline = "middle";
+  ctx.font = `500 15px ${FUENTE}`;
+  for (const { etiqueta, color, nivelReferenciaDb } of Object.values(TIPOS_ZONA_SENSIBLE)) {
+    ctx.beginPath();
+    ctx.arc(x + margen + 6, zy + 8, 6, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.fillStyle = COLOR_TEXTO_SUAVE;
+    ctx.fillText(`${etiqueta} (${nivelReferenciaDb} dB(A))`, x + margen + 18, zy + 8);
+    zy += 18;
+  }
+
   if (mini) {
-    const tituloY = ny + 16;
+    const tituloY = zy + 14;
+    ctx.textBaseline = "top";
     ctx.fillStyle = COLOR_TEXTO;
     ctx.font = `600 18px ${FUENTE}`;
     ctx.fillText("Zona y calles", x + margen, tituloY);
@@ -436,8 +514,16 @@ export async function generarMapaRuido({ nombre, calles, zona, modelo, ubicacion
   base.width = vista.ancho;
   base.height = vista.alto;
   base.getContext("2d").drawImage(mapa, 0, 0);
+  const zonasSensiblesValidas = Array.isArray(zonasSensibles) ? zonasSensibles : [];
   const grilla = dibujarSuperficieRuido(ctxMapa, vista, calles, zona);
-  const estadisticas = calcularEstadisticasDeVista(grilla, vista, calles, zona, zonasSensibles);
+  const estadisticas = calcularEstadisticasDeVista(
+    grilla,
+    vista,
+    calles,
+    zona,
+    zonasSensiblesValidas
+  );
+  dibujarZonasSensiblesEnMapa(ctxMapa, vista, zonasSensiblesValidas);
   dibujarEscala(ctxMapa, vista, 20, vista.alto - 20);
   ctxMapa.strokeStyle = COLOR_TEXTO;
   ctxMapa.lineWidth = 4;
@@ -453,7 +539,13 @@ export async function generarMapaRuido({ nombre, calles, zona, modelo, ubicacion
   ctx.fillRect(0, 0, anchoTotal, altoTotal);
   dibujarCabeceraYPie(ctx, anchoTotal, altoTotal, nombre);
   ctx.drawImage(mapa, 0, ALTO_CABECERA);
-  dibujarLeyenda(ctx, vista.ancho, ALTO_CABECERA, ANCHO_LEYENDA, vista.alto, { base, vista, calles, zona });
+  dibujarLeyenda(ctx, vista.ancho, ALTO_CABECERA, ANCHO_LEYENDA, vista.alto, {
+    base,
+    vista,
+    calles,
+    zona,
+    zonasSensibles: zonasSensiblesValidas,
+  });
 
   return {
     canvas: lienzo,

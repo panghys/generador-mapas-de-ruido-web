@@ -10,9 +10,9 @@ export const UMBRALES_REFERENCIA_DB = [55, 65];
 export const CANTIDAD_CALLES_RANKING = 10;
 
 export const TIPOS_ZONA_SENSIBLE = {
-  colegio: { etiqueta: "Colegio", nivelReferenciaDb: 55 },
-  hospital: { etiqueta: "Hospital", nivelReferenciaDb: 50 },
-  sala_cuna: { etiqueta: "Sala cuna", nivelReferenciaDb: 50 },
+  colegio: { etiqueta: "Colegio", nivelReferenciaDb: 55, color: "#2563eb" },
+  hospital: { etiqueta: "Hospital", nivelReferenciaDb: 50, color: "#dc2626" },
+  sala_cuna: { etiqueta: "Sala cuna", nivelReferenciaDb: 50, color: "#7c3aed" },
 };
 
 export const describirCalleParaInforme = (calle) => ({
@@ -53,11 +53,18 @@ const segmentosDeCalle = (latlngs, proyeccion) => {
 
 const capitalizar = (texto) => (texto ? texto.charAt(0).toUpperCase() + texto.slice(1).replace(/_/g, " ") : "Sin tipo");
 
+const redondearUnDecimal = (valor) => Math.round(valor * 10) / 10;
+
 const calcularZonasSensibles = (zonas, calles, proyeccion) => {
-  if (!Array.isArray(zonas) || calles.length === 0) return [];
-  const calleConSegmentos = calles
-    .filter((calle) => Array.isArray(calle.latlngs) && calle.latlngs.length >= 2)
-    .map((calle) => ({ calle, segmentos: segmentosDeCalle(calle.latlngs, proyeccion) }));
+  if (!Array.isArray(zonas) || zonas.length === 0) return [];
+  const callesValidas = calles.filter(
+    (calle) => Array.isArray(calle.latlngs) && calle.latlngs.length >= 2
+  );
+  const calleConSegmentos = callesValidas.map((calle) => ({
+    calle,
+    segmentos: segmentosDeCalle(calle.latlngs, proyeccion),
+  }));
+  const fuentes = prepararFuentes(callesValidas, proyeccion);
 
   const resultados = zonas
     .filter((zona) => Number.isFinite(Number(zona?.lat)) && Number.isFinite(Number(zona?.lng)))
@@ -75,25 +82,48 @@ const calcularZonasSensibles = (zonas, calles, proyeccion) => {
       }
 
       const tipo = TIPOS_ZONA_SENSIBLE[zona.tipo];
-      const nivelCalculado = cercana ? calcularNivelEnPunto(px, py, prepararFuentes([cercana], proyeccion)) : -Infinity;
-      const nivelRecibido = Number.isFinite(nivelCalculado) ? nivelCalculado : null;
       const nivelReferencia = tipo ? tipo.nivelReferenciaDb : null;
-      const diferencia = nivelReferencia === null || nivelRecibido === null ? null : nivelRecibido - nivelReferencia;
-      const estado = nivelReferencia === null ? "sinReferencia" : (diferencia ?? -1) > 0 ? "excede" : "cumple";
+      const nivelCalculado = fuentes.length > 0 ? calcularNivelEnPunto(px, py, fuentes) : -Infinity;
+      const nivelRecibido = Number.isFinite(nivelCalculado)
+        ? redondearUnDecimal(nivelCalculado)
+        : null;
+      const bajoCorte = fuentes.length > 0 && !Number.isFinite(nivelCalculado);
+
+      let diferencia = null;
+      let estado = "cumple";
+      if (!tipo) {
+        estado = "sinReferencia";
+      } else if (fuentes.length === 0) {
+        estado = "sinDatos";
+      } else if (nivelRecibido === null) {
+        // Sin energía dentro del alcance de las fuentes: está por debajo del corte (45 dB(A)).
+        estado = "cumple";
+      } else {
+        diferencia = redondearUnDecimal(nivelRecibido - nivelReferencia);
+        estado = diferencia > 0 ? "excede" : "cumple";
+      }
 
       return {
+        id: zona.id ?? null,
         nombre: zona.nombre || `Zona sensible ${indice + 1}`,
         tipo: tipo ? tipo.etiqueta : capitalizar(zona.tipo),
         calleNombre: cercana?.info?.nombre || "Calle sin nombre",
-        distanciaM: Math.sqrt(mejor),
+        distanciaM: cercana ? Math.sqrt(mejor) : null,
         nivelRecibido,
         nivelReferencia,
         diferencia,
+        bajoCorte,
         estado,
       };
     });
 
-  return resultados.sort((a, b) => (b.diferencia ?? -Infinity) - (a.diferencia ?? -Infinity));
+  return resultados.sort((a, b) => {
+    if (a.estado !== b.estado) {
+      if (a.estado === "excede") return -1;
+      if (b.estado === "excede") return 1;
+    }
+    return (b.diferencia ?? -Infinity) - (a.diferencia ?? -Infinity);
+  });
 };
 
 const etiquetaBanda = ({ desde, hasta }) => (hasta === null ? `${desde} o más` : `${desde} – ${hasta}`);
