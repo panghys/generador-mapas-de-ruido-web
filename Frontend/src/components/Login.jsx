@@ -144,7 +144,7 @@ const Login = () => {
   };
 
   return (
-    <main className="relative isolate min-h-screen overflow-hidden bg-[#F4F7FA] px-4 py-12 font-sans text-[#243447] sm:px-6 lg:py-16">
+    <main className="relative isolate min-h-screen overflow-hidden bg-[#F4F7FA] px-4 pt-6 pb-12 font-sans text-[#243447] sm:px-6 lg:pt-8 lg:pb-16">
 
       {/* FONDO ANIMADO TOPOGRAPHY */}
       {/* Siempre detrás del contenido y sin captar clics */}
@@ -165,7 +165,7 @@ const Login = () => {
           majorLines
           elevation={0.85}
           tilt={38}
-          speed={0.25}
+          speed={0}
           direction="forward"
           scale={1.1}
           fog={0.35}
@@ -183,7 +183,7 @@ const Login = () => {
         target="_blank"
         rel="noopener noreferrer"
         title="Abrir el manual de usuario"
-        className="absolute right-4 top-4 z-20 inline-flex items-center gap-2 rounded-xl border border-[#DCE5EC] bg-white px-4 py-2.5 text-xs font-bold text-[#155B91] shadow-sm transition-all hover:border-[#9DC5DD] hover:bg-[#F6FAFC] sm:right-7 sm:top-6"
+        className="absolute right-4 top-10 z-20 inline-flex items-center gap-2 rounded-xl border border-[#DCE5EC] bg-white px-4 py-2.5 text-xs font-bold text-[#155B91] shadow-sm transition-all hover:border-[#9DC5DD] hover:bg-[#F6FAFC] sm:right-7 sm:top-6 lg:top-8"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -205,7 +205,7 @@ const Login = () => {
 
       {/* ENCABEZADO */}
 
-      <div className="relative z-10 mx-auto mb-8 mt-8 max-w-6xl sm:mt-3">
+      <div className="relative z-10 mx-auto mb-8 mt-4 max-w-6xl sm:mt-0">
         <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-[#287EAB]">
           Plataforma de cartografía acústica
         </p>
@@ -225,7 +225,7 @@ const Login = () => {
         <section
           className="relative hidden min-h-[600px] flex-col justify-between bg-cover bg-center p-10 text-white md:flex lg:p-12"
           style={{
-            backgroundImage: 'url("/portada.png")',
+            backgroundImage: 'url("/portadaa.png")',
           }}
         >
           <div>
@@ -239,9 +239,9 @@ const Login = () => {
           </div>
 
           <div>
-            <div className="mb-5 h-1 w-16 rounded-full bg-[#79BAD9]" />
+            <div className="mb-5 h-1 w-16 rounded-full bg-[#ffffff]" />
 
-            <p className="max-w-sm text-sm leading-7 text-[#E1EFF7]">
+            <p className="max-w-sm text-sm leading-7 text-[#ffffff]">
               Organiza tus proyectos, delimita zonas de
               medición y calcula tu propio mapa de ruido.
             </p>

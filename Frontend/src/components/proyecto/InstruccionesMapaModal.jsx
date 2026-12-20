@@ -79,15 +79,15 @@ const InstruccionesMapaModal = ({ abierto, modeloCalculo, onCerrar }) => {
 
   const contenido = (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-[#052B59]/95 p-5 text-dash-text shadow-2xl">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-[#c8def9] p-5 text-[#052B59] shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">
+          <h2 className="text-md font-extrabold">
             {esCNOSSOS ? "CÓMO USAR EL MAPA · CNOSSOS-EU" : "CÓMO USAR EL MAPA"}
           </h2>
           <button
             type="button"
             onClick={onCerrar}
-            className="text-dash-text-soft hover:text-dash-text"
+            className="text-[#052B59] hover:text-dash-text"
           >
             ✕
           </button>
@@ -96,8 +96,8 @@ const InstruccionesMapaModal = ({ abierto, modeloCalculo, onCerrar }) => {
         <div className="flex flex-col gap-4 text-sm">
           {lista.map(({ titulo, texto }) => (
             <section key={titulo}>
-              <h3 className="mb-1 font-semibold text-[#70adf7]">{titulo}</h3>
-              <p className="text-slate-300">{texto}</p>
+              <h3 className="mb-1 font-semibold text-[#348cf8]">{titulo}</h3>
+              <p className="text-[#052B59]">{texto}</p>
             </section>
           ))}
         </div>
@@ -105,7 +105,7 @@ const InstruccionesMapaModal = ({ abierto, modeloCalculo, onCerrar }) => {
         <button
           type="button"
           onClick={onCerrar}
-          className="mt-5 w-full bg-[#70adf7] px-3 py-2 text-sm font-semibold rounded-lg text-[#052B59] hover:opacity-90"
+          className="mt-5 w-full bg-[#348cf8] px-3 py-2 text-sm font-semibold rounded-lg text-[#ffffff] hover:opacity-90"
         >
           Entendido
         </button>

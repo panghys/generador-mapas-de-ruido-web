@@ -26,7 +26,7 @@ const ExportarMapaModal = ({ vista, descargando, error, onDescargar, onDescargar
         role="dialog"
         aria-modal="true"
         aria-label="Vista previa de la exportación"
-        className="flex max-h-[92vh] w-full max-w-3xl flex-col  bg-[#052B59]/90 p-5 rounded-lg text-dash-text shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-3xl flex-col  bg-[#c8def9] p-5 rounded-lg text-[#052B59] shadow-2xl"
         onClick={(evento) => evento.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between">
@@ -67,7 +67,7 @@ const ExportarMapaModal = ({ vista, descargando, error, onDescargar, onDescargar
               type="button"
               onClick={onDescargarPdf}
               disabled={descargando}
-              className="flex-1 border border-[#70adf7] px-3 py-2 text-sm font-semibold rounded-lg text-[#70adf7] hover:bg-[#70adf7]/10 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex-1 border border-[#70adf7] px-3 py-2 text-sm font-semibold rounded-lg text-[#052B59] hover:bg-[#70adf7]/60 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {descargando ? "Descargando…" : "Descargar PDF"}
             </button>
@@ -75,7 +75,7 @@ const ExportarMapaModal = ({ vista, descargando, error, onDescargar, onDescargar
           <button
             type="button"
             onClick={onCerrar}
-            className="flex-1 border border-slate-300/30  px-3 py-2 text-sm font-semibold rounded-lg text-dash-text hover:bg-[#70adf7]/10"
+            className="flex-1 border border-[#70adf7]  px-3 py-2 text-sm font-semibold rounded-lg text-[#052B59] hover:bg-[#70adf7]/60"
           >
             Volver
           </button>

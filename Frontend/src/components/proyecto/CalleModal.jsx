@@ -94,9 +94,9 @@ const CalleModal = ({
 
   const contenido = (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4">
-      <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-lg bg-[#052B59]/95 p-5 text-dash-text shadow-2xl">
+      <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-lg bg-[#c8def9] p-5 text-[#052B59]/90 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">{esEdicion ? "Editar calle" : "Nueva calle"}</h2>
+          <h2 className="text-sm font-extrabold">{esEdicion ? "Editar calle" : "Nueva calle"}</h2>
           {!esEdicion && (
             <span className="border border-[#70adf7] px-2 py-0.5 text-[10px] font-medium text-[#70adf7]">
               Trazo pendiente de guardar
@@ -105,7 +105,7 @@ const CalleModal = ({
         </div>
 
         <label className="mb-3 block text-sm">
-          <span className="mb-1 block text-xs text-slate-300">Nombre</span>
+          <span className="mb-1 block text-xs text-[#052B59] font-bold">Nombre</span>
           <input
             type="text"
             value={nombreCalle}
@@ -115,7 +115,7 @@ const CalleModal = ({
           />
         </label>
         <label className="mb-3 block text-sm">
-          <span className="mb-1 block text-xs text-slate-300">Tipo de calle</span>
+          <span className="mb-1 block text-xs text-[#052B59] font-bold">Tipo de calle</span>
           <select
             value={tipoCalle}
             onChange={(e) => setTipoCalle(e.target.value)}
@@ -129,11 +129,10 @@ const CalleModal = ({
           </select>
         </label>
 
-        <p className="mb-2 text-xs text-slate-300">Color</p>
         <div className="mb-4 flex flex-wrap gap-2">
         </div>
 
-        <p className="mb-2 text-xs text-dash-text-soft">
+        <p className="mb-2 text-xs text-[#052B59] font-bold">
           Tráfico vehicular contado en {periodoConteo === "15_minutos" ? "15 minutos" : "una hora"}
         </p>
         <div className="mb-5 flex flex-col gap-2">
@@ -185,7 +184,7 @@ const CalleModal = ({
         </div>
 
         <label className="mb-3 block text-sm">
-          <span className="mb-1 block text-xs text-slate-300">Velocidad promedio (km/h)</span>
+          <span className="mb-1 block text-xs text-[#052B59] font-bold">Velocidad promedio (km/h)</span>
           <input
             type="number"
             min="1"
@@ -213,9 +212,9 @@ const CalleModal = ({
         </label>
         )}
 
-        <p className="mb-5 text-sm text-dash-text-soft" aria-live="polite">
+        <p className="mb-5 text-sm text-[#052B59]/80" aria-live="polite">
           Nivel de ruido estimado:{" "}
-          <strong className="text-dash-text">
+          <strong className="text-[#4B5563] ">
             {nivelRuidoEstimado === null ? "Sin tráfico" : `${nivelRuidoEstimado} dB(A) a 25 m`}
           </strong>
         </p>
@@ -233,7 +232,7 @@ const CalleModal = ({
           <button
             type="button"
             onClick={onCancelar}
-            className="flex-1 border border-slate-300/30 px-3 py-2 text-sm font-semibold rounded-lg text-dash-text hover:bg-[#70adf7]/10"
+            className="flex-1 border border-slate-300/30 px-3 py-2 text-sm font-semibold rounded-lg text-[#052B59] hover:bg-[#70adf7]/50"
           >
             Cancelar
           </button>
