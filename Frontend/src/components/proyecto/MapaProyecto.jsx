@@ -1471,17 +1471,17 @@ const MapaProyecto = () => {
               onClick={() => setPanelActividadAbierto((prev) => !prev)}
               className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors shadow-sm ${
                 panelActividadAbierto
-                  ? "bg-indigo-600 border-indigo-500 text-white"
-                  : "bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200"
+                  ? "bg-[#155B91] border-[#155B91] text-white"
+                  : "bg-white hover:bg-[#EAF3FA] border-[#D8E4ED] text-[#36566F]"
               }`}
               title="Ver usuarios en línea y cambios en vivo"
             >
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#6BD5A5] opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#269B78]"></span>
               </span>
               <span>Actividad</span>
-              <span className="bg-slate-900/80 px-1.5 py-0.5 rounded text-[10px] text-slate-300 border border-slate-700 font-mono">
+              <span className="bg-[#EAF3FA] px-1.5 py-0.5 rounded text-[10px] text-[#155B91] border border-[#D8E4ED] font-mono">
                 {usuariosConectados.length}
               </span>
             </button>
