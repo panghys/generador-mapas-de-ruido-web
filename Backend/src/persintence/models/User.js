@@ -9,8 +9,15 @@ export  const User = sequelize.define(
       primaryKey: true,
       autoIncrement: true,
     },
-    admin : {
+    admin: {
       type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
+    activo: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
     },
     name: {
       type: DataTypes.STRING,

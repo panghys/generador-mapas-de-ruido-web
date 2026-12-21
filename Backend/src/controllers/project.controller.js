@@ -88,7 +88,7 @@ export function createProject(req, res) {
 
 export function getProject(req, res) {
   const { id } = req.params;
-  getProject_(id, req.user.id).then(
+  getProject_(id, req.user.id, req.user.admin === true).then(
     (data) => {
       if (!data) return res.status(404).json({ status: false, error: "Proyecto no encontrado" });
       res.status(200).json({ status: true, data });

@@ -31,7 +31,7 @@ export async function getStreets(req, res) {
     const proyectoId = req.params.proyectoId || req.params.id;
     const userId = req.user?.id || req.userId;
 
-    const proyecto = await getProject_(proyectoId, userId);
+    const proyecto = await getProject_(proyectoId, userId, req.user?.admin === true);
     if (!proyecto) return res.status(404).json({ status: false, error: "Proyecto no encontrado" });
 
     const streets = await getStreetsByProject_(proyectoId);

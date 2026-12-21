@@ -3,6 +3,7 @@ import { Server } from "socket.io";
 // Almacén en memoria
 const bloqueosActivos = new Map(); // calleId -> { proyectoId, usuarioId, usuarioNombre, socketId, timeoutId }
 const presenciaSalas = new Map();  // proyectoId -> Map(socketId -> { id, name, mail, accion })
+let ioInstance = null;
 
 const TTL_BLOQUEO_MS = 3 * 60 * 1000; // 3 minutos
 
@@ -14,6 +15,7 @@ export function initSocket(server) {
       methods: ["GET", "POST"],
     },
   });
+  ioInstance = io;
 
   io.on("connection", (socket) => {
     // 1. Oike jave peteĩ proyéktope
@@ -183,6 +185,47 @@ export function initSocket(server) {
   });
 
   return io;
+}
+
+export function limpiarProyectoDeSalas(proyectoId) {
+  const id = String(proyectoId);
+  for (const [calleId, bloqueo] of bloqueosActivos.entries()) {
+    if (String(bloqueo.proyectoId) === id) {
+      if (bloqueo.timeoutId) clearTimeout(bloqueo.timeoutId);
+      bloqueosActivos.delete(calleId);
+    }
+  }
+
+  const salaActiva = presenciaSalas.has(proyectoId) || presenciaSalas.has(Number(proyectoId));
+  presenciaSalas.delete(proyectoId);
+  presenciaSalas.delete(Number(proyectoId));
+  if (ioInstance && salaActiva) {
+    ioInstance.to(`proyecto_${proyectoId}`).emit("proyecto_cerrado", { proyectoId });
+    ioInstance.to(`proyecto_${proyectoId}`).emit("actualizar_presencia", []);
+  }
+}
+
+export function desconectarUsuario(usuarioId) {
+  const id = String(usuarioId);
+  for (const [calleId, bloqueo] of bloqueosActivos.entries()) {
+    if (String(bloqueo.usuarioId) === id) {
+      if (bloqueo.timeoutId) clearTimeout(bloqueo.timeoutId);
+      bloqueosActivos.delete(calleId);
+      if (ioInstance) ioInstance.to(`proyecto_${bloqueo.proyectoId}`).emit("calle_liberada", { calleId });
+    }
+  }
+
+  if (!ioInstance) return;
+  for (const [socketId, socket] of ioInstance.sockets.sockets.entries()) {
+    if (String(socket.data?.usuario?.id) === id) socket.disconnect(true);
+  }
+  for (const [proyectoId, sala] of presenciaSalas.entries()) {
+    for (const [socketId, usuario] of sala.entries()) {
+      if (String(usuario.id) === id) sala.delete(socketId);
+    }
+    if (sala.size === 0) presenciaSalas.delete(proyectoId);
+    else ioInstance.to(`proyecto_${proyectoId}`).emit("actualizar_presencia", Array.from(sala.values()));
+  }
 }
 
 // Funciones auxiliares

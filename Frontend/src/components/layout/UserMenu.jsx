@@ -11,16 +11,20 @@ const UserMenu = () => {
   // ======================================
   // DATOS DEL USUARIO
   // ======================================
-
-  const user = (() => {
+  const leerUsuario = () => {
     try {
-      return (
-        JSON.parse(localStorage.getItem("user")) || {}
-      );
+      return JSON.parse(localStorage.getItem("user")) || {};
     } catch {
       return {};
     }
-  })();
+  };
+  const [user, setUser] = useState(leerUsuario);
+
+  useEffect(() => {
+    const actualizar = () => setUser(leerUsuario());
+    window.addEventListener("auth:updated", actualizar);
+    return () => window.removeEventListener("auth:updated", actualizar);
+  }, []);
 
   const nombre =
     user.name || user.nombre || "Usuario";
@@ -83,6 +87,7 @@ const UserMenu = () => {
   const cerrarSesion = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    window.dispatchEvent(new Event("auth:updated"));
 
     navigate("/login", {
       replace: true,
