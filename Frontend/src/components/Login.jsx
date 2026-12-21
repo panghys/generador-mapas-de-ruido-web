@@ -1,7 +1,7 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { GoogleLogin } from "@react-oauth/google";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import Topography from "./ui/Topography";
 
 // Mantiene la conexión actual con el Backend.
@@ -21,6 +21,7 @@ const obtenerBaseUrl = () => {
 
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [modoRegistro, setModoRegistro] = useState(false);
   const [nombre, setNombre] = useState("");
@@ -29,6 +30,12 @@ const Login = () => {
   const [confirmarContrasena, setConfirmarContrasena] =
     useState("");
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("motivo") === "suspendida") {
+      setError("Tu cuenta se encuentra suspendida. Contacta a un administrador.");
+    }
+  }, [location.search]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -81,6 +88,7 @@ const Login = () => {
           "user",
           JSON.stringify(data.data.user)
         );
+        window.dispatchEvent(new Event("auth:updated"));
 
         navigate("/proyectos");
       } else {
@@ -133,6 +141,7 @@ const Login = () => {
           "user",
           JSON.stringify(data.data.user)
         );
+        window.dispatchEvent(new Event("auth:updated"));
 
         navigate("/proyectos");
       } else {

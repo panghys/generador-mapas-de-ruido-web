@@ -1,4 +1,5 @@
 
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import UserMenu from "./layout/UserMenu";
 
@@ -14,10 +15,22 @@ const claseInactivo =
 
 export default function Navbar() {
   const { pathname } = useLocation();
+  const leerSesion = () => {
+    let user = null;
+    try { user = JSON.parse(localStorage.getItem("user")) || null; }
+    catch { user = null; }
+    return { autenticado: Boolean(localStorage.getItem("token")), user };
+  };
+  const [sesion, setSesion] = useState(leerSesion);
 
-  const autenticado = Boolean(
-    localStorage.getItem("token")
-  );
+  useEffect(() => {
+    const actualizar = () => setSesion(leerSesion());
+    window.addEventListener("auth:updated", actualizar);
+    return () => window.removeEventListener("auth:updated", actualizar);
+  }, []);
+
+  const autenticado = sesion.autenticado;
+  const user = sesion.user;
 
   const enInicio = pathname.startsWith("/proyectos");
   const enComunidad = pathname.startsWith("/comunidad");
@@ -173,6 +186,21 @@ export default function Navbar() {
                 <span className="absolute bottom-0 left-4 right-4 h-[3px] rounded-t-full bg-[#155B91]" />
               )}
             </Link>
+
+            {autenticado && Boolean(user?.admin) && (
+              <Link
+                to="/admin"
+                aria-current={pathname === "/admin" ? "page" : undefined}
+                className={`${claseEnlace} ${pathname === "/admin" ? claseActivo : claseInactivo}`}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 15.5A3.5 3.5 0 1 0 12 8a3.5 3.5 0 0 0 0 7.5Z" />
+                  <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.56V21h-4v-.07a1.7 1.7 0 0 0-1-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3v-4h.07a1.7 1.7 0 0 0 1.56-1 1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3h4v.07a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.56 1H21v4h-.07a1.7 1.7 0 0 0-1.53 1Z" />
+                </svg>
+                <span>Panel admin</span>
+                {pathname === "/admin" && <span className="absolute bottom-0 left-4 right-4 h-[3px] rounded-t-full bg-[#155B91]" />}
+              </Link>
+            )}
           </div>
 
           {/* ======================================

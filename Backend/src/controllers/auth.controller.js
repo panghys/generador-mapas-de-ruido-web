@@ -7,6 +7,7 @@ import {
   findUserByMail_,
   createUser_,
 } from "../persintence/repository/user.repository.js";
+import { sanitizeUser } from "../services/sanitizeUser.js";
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -27,6 +28,13 @@ export async function googleLogin(req, res) {
       mail: email,
       name,
     });
+    if (user.activo === false) {
+      return res.status(403).json({
+        status: false,
+        code: "ACCOUNT_SUSPENDED",
+        error: "Tu cuenta se encuentra suspendida. Contacta a un administrador.",
+      });
+    }
 
     const token = jwt.sign(
       { id: user.id, mail: user.mail, admin: user.admin },
@@ -34,7 +42,7 @@ export async function googleLogin(req, res) {
       { expiresIn: "7d" }
     );
 
-    res.status(200).json({ status: true, data: { user, token } });
+    res.status(200).json({ status: true, data: { user: sanitizeUser(user), token } });
   } catch (error) {
     res.status(400).json({ status: false, error: error.message });
   }
@@ -60,6 +68,13 @@ export async function register(req, res) {
       mail,
       password: hashedPassword,
     });
+    if (user.activo === false) {
+      return res.status(403).json({
+        status: false,
+        code: "ACCOUNT_SUSPENDED",
+        error: "Tu cuenta se encuentra suspendida. Contacta a un administrador.",
+      });
+    }
 
     const token = jwt.sign(
       {
@@ -74,7 +89,7 @@ export async function register(req, res) {
     res.status(200).json({
       status: true,
       data: {
-        user,
+        user: sanitizeUser(user),
         token,
       },
     });
@@ -105,6 +120,13 @@ export async function login(req, res) {
         error: "Esta cuenta utiliza inicio de sesión con Google",
       });
     }
+    if (user.activo === false) {
+      return res.status(403).json({
+        status: false,
+        code: "ACCOUNT_SUSPENDED",
+        error: "Tu cuenta se encuentra suspendida. Contacta a un administrador.",
+      });
+    }
 
     const validPassword = await bcrypt.compare(password, user.password);
 
@@ -128,7 +150,7 @@ export async function login(req, res) {
     res.status(200).json({
       status: true,
       data: {
-        user,
+        user: sanitizeUser(user),
         token,
       },
     });
@@ -138,4 +160,8 @@ export async function login(req, res) {
       error: error.message,
     });
   }
+}
+
+export function me(req, res) {
+  return res.status(200).json({ status: true, data: { user: req.user } });
 }
