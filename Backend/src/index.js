@@ -17,12 +17,14 @@ import { sequelize } from "./persintence/database/database.js";
 import { ensureStreetNoiseColumns } from "./persintence/database/ensureStreetNoiseColumns.js";
 import { ensureProjectVisibilityColumn } from "./persintence/database/ensureProjectVisibilityColumn.js";
 import { ensureProjectSensitiveZonesColumn } from "./persintence/database/ensureProjectSensitiveZonesColumn.js";
+import { ensureProjectTimeRangeColumns } from "./persintence/database/ensureProjectTimeRangeColumns.js";
 
 async function main() {
   await ensureStreetNoiseColumns();
   await sequelize.sync({ force: false });
   await ensureProjectVisibilityColumn();
   await ensureProjectSensitiveZonesColumn();
+  await ensureProjectTimeRangeColumns();
 
   const port = process.env.PORT || 4003;
 

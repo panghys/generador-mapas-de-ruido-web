@@ -189,7 +189,13 @@ const dibujarPortada = (ctx, { meta }, fechaLarga) => {
   y += lineas.length * 8.4 + 1;
 
   escribir(pdf, fechaLarga, x + ANCHO_INTERIOR, ctx.y + PADDING_TARJETA + 3.6, { tamano: 8, color: SUAVE }, "right");
-  const subtitulo = [meta.ubicacion, NOMBRE_MODELO[meta.modelo] || "RLS-90"].filter(Boolean).join("  ·  ");
+  const subtitulo = [
+    meta.ubicacion,
+    NOMBRE_MODELO[meta.modelo] || "RLS-90",
+    meta.rangoTiempo ? `Rango horario ${meta.rangoTiempo}` : "",
+  ]
+    .filter(Boolean)
+    .join("  ·  ");
   escribir(pdf, recortar(pdf, subtitulo, ANCHO_INTERIOR), x, y + 6, { tamano: 9, color: SUAVE });
   ctx.y += alto + SEPARACION_TARJETAS;
 };

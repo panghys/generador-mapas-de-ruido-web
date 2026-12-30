@@ -93,8 +93,8 @@ const CalleModal = ({
   };
 
   const contenido = (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4">
-      <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-lg bg-[#052B59]/95 p-5 text-dash-text shadow-2xl">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4 animate-[fadeIn_0.15s_ease-out]">
+      <div className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-lg bg-[#052B59]/95 p-5 text-dash-text shadow-2xl animate-[modalIn_0.18s_ease-out]">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-sm font-semibold">{esEdicion ? "Editar calle" : "Nueva calle"}</h2>
           {!esEdicion && (
@@ -129,9 +129,17 @@ const CalleModal = ({
           </select>
         </label>
 
-        <p className="mb-2 text-xs text-slate-300">Color</p>
-        <div className="mb-4 flex flex-wrap gap-2">
-        </div>
+        <label className="mb-3 block text-sm">
+          <span className="mb-1 block text-xs text-slate-300">Período de conteo</span>
+          <select
+            value={periodoConteo}
+            onChange={(e) => setPeriodoConteo(e.target.value)}
+            className="w-full border border-slate-300 bg-white/90 px-3 py-2 text-sm text-[#4B5563] outline-none rounded-lg focus:border-[#70adf7]"
+          >
+            <option value="15_minutos">15 minutos</option>
+            <option value="por_hora">Por hora</option>
+          </select>
+        </label>
 
         <p className="mb-2 text-xs text-dash-text-soft">
           Tráfico vehicular contado en {periodoConteo === "15_minutos" ? "15 minutos" : "una hora"}

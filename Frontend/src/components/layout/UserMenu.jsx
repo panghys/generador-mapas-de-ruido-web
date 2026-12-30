@@ -1,12 +1,21 @@
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 
 const UserMenu = () => {
   const navigate = useNavigate();
 
   const [abierto, setAbierto] = useState(false);
+  const [menuPos, setMenuPos] = useState({ top: 0, left: 0, width: 310 });
   const contenedorRef = useRef(null);
+
+  const actualizarPosicionMenu = useCallback(() => {
+    if (!contenedorRef.current || typeof window === "undefined") return;
+    const rect = contenedorRef.current.getBoundingClientRect();
+    const width = Math.min(310, Math.max(0, window.innerWidth - 24));
+    const left = Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12));
+    setMenuPos({ top: rect.bottom + 12, left, width });
+  }, []);
 
   // ======================================
   // DATOS DEL USUARIO
@@ -63,6 +72,10 @@ const UserMenu = () => {
       teclaEscape
     );
 
+    window.addEventListener("resize", actualizarPosicionMenu);
+    window.addEventListener("scroll", actualizarPosicionMenu, true);
+    actualizarPosicionMenu();
+
     return () => {
       document.removeEventListener(
         "mousedown",
@@ -73,8 +86,11 @@ const UserMenu = () => {
         "keydown",
         teclaEscape
       );
+
+      window.removeEventListener("resize", actualizarPosicionMenu);
+      window.removeEventListener("scroll", actualizarPosicionMenu, true);
     };
-  }, [abierto]);
+  }, [abierto, actualizarPosicionMenu]);
 
   // ======================================
   // CERRAR SESIÓN
@@ -105,9 +121,10 @@ const UserMenu = () => {
 
       <button
         type="button"
-        onClick={() =>
-          setAbierto((actual) => !actual)
-        }
+        onClick={() => {
+          if (!abierto) actualizarPosicionMenu();
+          setAbierto((actual) => !actual);
+        }}
         aria-haspopup="menu"
         aria-expanded={abierto}
         aria-label={`Menú de usuario: ${nombre}`}
@@ -164,7 +181,8 @@ const UserMenu = () => {
         <div
           role="menu"
           aria-label="Opciones de usuario"
-          className="absolute right-0 top-[calc(100%+12px)] z-[70] w-[min(310px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-[#D8E5EE] bg-white shadow-[0_22px_55px_rgba(13,53,89,0.18)]"
+          style={{ top: `${menuPos.top}px`, left: `${menuPos.left}px`, width: `${menuPos.width}px` }}
+          className="fixed z-[80] origin-top overflow-hidden rounded-2xl border border-[#D8E5EE] bg-white shadow-[0_22px_55px_rgba(13,53,89,0.18)] animate-[menuIn_0.16s_ease-out]"
         >
 
           {/* FRANJA DECORATIVA */}

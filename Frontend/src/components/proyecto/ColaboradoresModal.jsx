@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import clientAxios from "../config/clienteAxios";
+import MensajeModal from "./MensajeModal";
 
 const ColaboradoresModal = ({ abierto, onCerrar, proyectoId, esPropietario }) => {
   const [colaboradores, setColaboradores] = useState([]);
@@ -9,6 +10,7 @@ const ColaboradoresModal = ({ abierto, onCerrar, proyectoId, esPropietario }) =>
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState("");
   const [mensajeExito, setMensajeExito] = useState("");
+  const [colaboradorARevocar, setColaboradorARevocar] = useState(null);
 
   const cargarColaboradores = useCallback(async () => {
     if (!proyectoId) return;
@@ -30,6 +32,7 @@ const ColaboradoresModal = ({ abierto, onCerrar, proyectoId, esPropietario }) =>
       setEmail("");
       setError("");
       setMensajeExito("");
+      setColaboradorARevocar(null);
     }
   }, [abierto, cargarColaboradores]);
 
@@ -58,9 +61,7 @@ const ColaboradoresModal = ({ abierto, onCerrar, proyectoId, esPropietario }) =>
     }
   };
 
-  const handleEliminar = async (usuarioId, nombre) => {
-    if (!window.confirm(`¿Seguro que deseas revocar el acceso a ${nombre}?`)) return;
-
+  const handleEliminar = async (usuarioId) => {
     setError("");
     setMensajeExito("");
 
@@ -73,9 +74,16 @@ const ColaboradoresModal = ({ abierto, onCerrar, proyectoId, esPropietario }) =>
     }
   };
 
+  const solicitarRevocar = (usuarioId, nombre) => {
+    setError("");
+    setMensajeExito("");
+    setColaboradorARevocar({ usuarioId, nombre });
+  };
+
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-slate-900 border border-slate-700 text-slate-100 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
+    <>
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-[fadeIn_0.15s_ease-out]">
+      <div className="bg-slate-900 border border-slate-700 text-slate-100 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh] animate-[modalIn_0.18s_ease-out]">
         
         {/* Cabecera */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/60">
@@ -180,7 +188,7 @@ const ColaboradoresModal = ({ abierto, onCerrar, proyectoId, esPropietario }) =>
                         {esPropietario && item.rol !== "propietario" && (
                           <button
                             type="button"
-                            onClick={() => handleEliminar(usuario.id, usuario.name)}
+                            onClick={() => solicitarRevocar(usuario.id, usuario.name || "Sin nombre")}
                             className="text-red-400 hover:text-red-300 text-xs px-2 py-1 rounded border border-red-900/40 hover:bg-red-950/40 transition-colors"
                           >
                             Revocar
@@ -207,6 +215,23 @@ const ColaboradoresModal = ({ abierto, onCerrar, proyectoId, esPropietario }) =>
         </div>
       </div>
     </div>
+
+    <MensajeModal
+      abierto={colaboradorARevocar !== null}
+      titulo="Revocar acceso"
+      mensaje={
+        colaboradorARevocar
+          ? `¿Seguro que deseas revocar el acceso a ${colaboradorARevocar.nombre}?`
+          : ""
+      }
+      textoConfirmar="Revocar acceso"
+      onConfirmar={() => {
+        const objetivo = colaboradorARevocar;
+        if (objetivo) handleEliminar(objetivo.usuarioId);
+      }}
+      onCerrar={() => setColaboradorARevocar(null)}
+    />
+    </>
   );
 };
 

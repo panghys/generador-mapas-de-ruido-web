@@ -8,6 +8,22 @@ import {
 
 const TIPOS_ZONA_SENSIBLE = new Set(["colegio", "hospital", "sala_cuna"]);
 const MAX_ZONAS_SENSIBLES = 100;
+const FORMATO_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function validarRangoTiempo(horaInicio, horaFin) {
+  if (typeof horaInicio !== "string" || typeof horaFin !== "string") {
+    return "Debes seleccionar una hora de inicio y una hora de término.";
+  }
+  const inicio = horaInicio.trim();
+  const fin = horaFin.trim();
+  if (!FORMATO_HORA.test(inicio) || !FORMATO_HORA.test(fin)) {
+    return "El rango de tiempo debe usar horas válidas en formato HH:MM.";
+  }
+  if (inicio >= fin) {
+    return "El rango de tiempo no es válido: la hora de inicio debe ser anterior a la hora de término.";
+  }
+  return null;
+}
 
 function normalizarZonasSensibles(zonas) {
   if (!Array.isArray(zonas)) {
@@ -99,7 +115,18 @@ export function getProject(req, res) {
 
 export function updateProject(req, res) {
   const { id } = req.params;
-  const { nombre, descripcion, region, comuna, estado, zona, zonasSensibles, es_publico } = req.body;
+  const {
+    nombre,
+    descripcion,
+    region,
+    comuna,
+    estado,
+    zona,
+    zonasSensibles,
+    es_publico,
+    horaInicio,
+    horaFin,
+  } = req.body;
 
   // Actualización parcial: solo se tocan los campos que vinieron en el body.
   // "zona" acepta null explícito (para borrar la zona delimitada).
@@ -120,6 +147,14 @@ export function updateProject(req, res) {
     } catch (error) {
       return res.status(400).json({ status: false, error: error.message });
     }
+  }
+  if (horaInicio !== undefined || horaFin !== undefined) {
+    const errorRango = validarRangoTiempo(horaInicio, horaFin);
+    if (errorRango) {
+      return res.status(400).json({ status: false, error: errorRango });
+    }
+    cambios.horaInicio = horaInicio.trim();
+    cambios.horaFin = horaFin.trim();
   }
 
   updateProject_(id, req.user.id, cambios).then(

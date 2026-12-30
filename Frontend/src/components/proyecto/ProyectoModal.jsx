@@ -22,7 +22,7 @@ const ProyectoModal = ({ proyecto, onClose, onSave }) => {
 
   return (
     <div className="fixed inset-0 bg-ink/30 flex items-center justify-center z-50 animate-[fadeIn_0.15s_ease-out]">
-      <div className="bg-white rounded-2xl w-full max-w-md mx-4 p-6 shadow-sm border border-line">
+      <div className="bg-white rounded-2xl w-full max-w-md mx-4 p-6 shadow-sm border border-line animate-[modalIn_0.18s_ease-out]">
         <h2 className="font-sans font-semibold text-lg text-ink mb-5">
           {proyecto ? "Editar proyecto" : "Nuevo proyecto"}
         </h2>

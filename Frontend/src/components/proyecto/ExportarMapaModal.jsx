@@ -19,14 +19,14 @@ const ExportarMapaModal = ({ vista, descargando, error, onDescargar, onDescargar
 
   const contenido = (
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4 animate-[fadeIn_0.15s_ease-out]"
       onClick={onCerrar}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Vista previa de la exportación"
-        className="flex max-h-[92vh] w-full max-w-3xl flex-col  bg-[#052B59]/90 p-5 rounded-lg text-dash-text shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-3xl flex-col  bg-[#052B59]/90 p-5 rounded-lg text-dash-text shadow-2xl animate-[modalIn_0.18s_ease-out]"
         onClick={(evento) => evento.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between">
