@@ -6,15 +6,17 @@ import {
   getUser,
   deleteUser,
 } from "../controllers/user.controller.js";
+import { verifyToken } from "../middlewares/verifyToken.js";
+import { verificarAdmin } from "../middlewares/verificarAdmin.js";
 
 const router = Router();
 
-// Routes
+router.use(verifyToken, verificarAdmin);
+
 router.post("/", createUser);
 router.get("/", getUsers);
 router.put("/:id", updateUser);
 router.delete("/:id", deleteUser);
 router.get("/:id", getUser);
-
 
 export default router;

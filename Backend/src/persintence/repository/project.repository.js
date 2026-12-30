@@ -64,8 +64,15 @@ export async function createProject_(project) {
   }
 }
 
-export async function getProject_(id, usuarioId) {
+export async function getProject_(id, usuarioId, isAdmin = false) {
   try {
+    if (isAdmin) {
+      const project = await Project.findByPk(id);
+      if (!project) return null;
+      const data = project.toJSON();
+      data.miRol = "administrador";
+      return data;
+    }
     const auth = await checkProjectAccess_(id, usuarioId);
     if (!auth.access) {
       if (auth.reason === "not_found") return null;

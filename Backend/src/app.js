@@ -14,6 +14,7 @@ app.set("etag", false);
 import userRoutes from "./routes/users.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import projectRoutes from "./routes/project.routes.js";
+import adminRoutes from "./routes/admin.routes.js";
 
 app.use(morgan("dev"));
 app.use(express.json());
@@ -61,5 +62,6 @@ app.use(
 app.use("/api/users", userRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/proyectos", projectRoutes);
+app.use("/api/admin", adminRoutes);
 
 export default app;

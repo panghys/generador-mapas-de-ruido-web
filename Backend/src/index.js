@@ -18,10 +18,12 @@ import { ensureStreetNoiseColumns } from "./persintence/database/ensureStreetNoi
 import { ensureProjectVisibilityColumn } from "./persintence/database/ensureProjectVisibilityColumn.js";
 import { ensureProjectSensitiveZonesColumn } from "./persintence/database/ensureProjectSensitiveZonesColumn.js";
 import { ensureProjectTimeRangeColumns } from "./persintence/database/ensureProjectTimeRangeColumns.js";
+import { ensureUserAdminColumns } from "./persintence/database/ensureUserAdminColumns.js";
 
 async function main() {
   await ensureStreetNoiseColumns();
   await sequelize.sync({ force: false });
+  await ensureUserAdminColumns();
   await ensureProjectVisibilityColumn();
   await ensureProjectSensitiveZonesColumn();
   await ensureProjectTimeRangeColumns();

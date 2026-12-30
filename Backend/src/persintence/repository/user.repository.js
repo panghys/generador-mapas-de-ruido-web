@@ -43,6 +43,7 @@ export async function getUser_(id){
           where: {
             id,
           },
+          attributes: { exclude: ["password"] },
         });
         return user
       } catch (error) {

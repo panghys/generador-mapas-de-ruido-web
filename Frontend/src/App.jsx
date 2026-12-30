@@ -21,6 +21,8 @@ import {
 import ProyectosPublicos from "./components/proyecto/ProyectosPublicos";
 import MapaPublico from "./components/proyecto/MapaPublico";
 import FondoGradientWaves from "./components/ui/FondoGradientWaves";
+import RutaAdmin from "./components/layout/RutaAdmin";
+import AdminPanel from "./components/admin/AdminPanel";
 
 // Se mantienen las verificaciones y rutas originales.
 const RutaProtegida = ({ children }) =>
@@ -52,7 +54,12 @@ function AppRoutes() {
 
       <Route
         path="/usuarios"
-        element={<RutaProtegida><User /></RutaProtegida>}
+        element={<RutaAdmin><User /></RutaAdmin>}
+      />
+
+      <Route
+        path="/admin"
+        element={<RutaAdmin><AdminPanel /></RutaAdmin>}
       />
 
       <Route

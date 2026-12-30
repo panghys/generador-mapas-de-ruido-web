@@ -16,4 +16,26 @@ clientAxios.interceptors.request.use((config) => {
   return config;
 });
 
+clientAxios.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status;
+    const code = error.response?.data?.code;
+    const sessionCodes = ["ACCOUNT_SUSPENDED", "INVALID_TOKEN", "USER_NOT_FOUND"];
+
+    if (status === 401 || sessionCodes.includes(code)) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      window.dispatchEvent(new Event("auth:updated"));
+
+      if (!window.location.pathname.startsWith("/login")) {
+        const suffix = code === "ACCOUNT_SUSPENDED" ? "?motivo=suspendida" : "";
+        window.location.replace(`/login${suffix}`);
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
 export default clientAxios;
