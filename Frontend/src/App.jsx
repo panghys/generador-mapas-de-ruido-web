@@ -116,7 +116,7 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#F4F7FA]">
+    <div className="min-h-screen bg-[#F4F7FA]" style={{ overflowX: "clip" }}>
       <Router>
         <AppRoutes />
       </Router>

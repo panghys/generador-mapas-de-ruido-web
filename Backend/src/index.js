@@ -17,6 +17,7 @@ import { sequelize } from "./persintence/database/database.js";
 import { ensureStreetNoiseColumns } from "./persintence/database/ensureStreetNoiseColumns.js";
 import { ensureProjectVisibilityColumn } from "./persintence/database/ensureProjectVisibilityColumn.js";
 import { ensureProjectSensitiveZonesColumn } from "./persintence/database/ensureProjectSensitiveZonesColumn.js";
+import { ensureProjectTimeRangeColumns } from "./persintence/database/ensureProjectTimeRangeColumns.js";
 import { ensureUserAdminColumns } from "./persintence/database/ensureUserAdminColumns.js";
 
 async function main() {
@@ -25,6 +26,7 @@ async function main() {
   await ensureUserAdminColumns();
   await ensureProjectVisibilityColumn();
   await ensureProjectSensitiveZonesColumn();
+  await ensureProjectTimeRangeColumns();
 
   const port = process.env.PORT || 4003;
 

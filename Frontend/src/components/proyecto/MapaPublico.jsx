@@ -154,6 +154,10 @@ export default function MapaPublico() {
         zonasSensibles: normalizarZonasSensibles(proyecto.zonasSensibles),
         modelo: proyecto.modeloCalculo,
         ubicacion: [proyecto.comuna, proyecto.region].filter(Boolean).join(", "),
+        rangoTiempo:
+          proyecto.horaInicio && proyecto.horaFin
+            ? `${proyecto.horaInicio} a ${proyecto.horaFin}`
+            : "",
       });
       const url = await crearUrlVistaPrevia(resultado);
       urlRef.current = url;

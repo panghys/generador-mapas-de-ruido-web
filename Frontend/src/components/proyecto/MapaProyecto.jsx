@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { socket } from "../config/socket.js";
@@ -241,14 +241,14 @@ const MapaProyecto = () => {
   const socketRoomRef = useRef(null);
   const socketCleanupTimerRef = useRef(null);
   const calleBloqueoSolicitadoRef = useRef(null);
-  const cargasProyectoRef = useRef(new Map());
   const cargasCallesRef = useRef(new Map());
 
   const navigate = useNavigate();
-  const location = useLocation();
   const { id: proyectoId } = useParams();
 
-  const [proyecto, setProyecto] = useState(location.state?.proyecto || null);
+  // Siempre se carga el proyecto desde el servidor para evitar usar datos
+  // obsoletos guardados en location.state al recargar la página.
+  const [proyecto, setProyecto] = useState(null);
   const proyectoRef = useRef(proyecto);
   proyectoRef.current = proyecto;
   const esPropietario = Boolean(
@@ -256,7 +256,7 @@ const MapaProyecto = () => {
       ((proyecto.usuario_id != null && String(proyecto.usuario_id) === String(usuarioActual.id)) ||
         proyecto.miRol === "propietario")
   );
-  const [cargandoProyecto, setCargandoProyecto] = useState(!location.state?.proyecto);
+  const [cargandoProyecto, setCargandoProyecto] = useState(true);
   const [cargandoCalles, setCargandoCalles] = useState(false);
 
   const [calles, setCalles] = useState([]);
@@ -279,6 +279,11 @@ const MapaProyecto = () => {
   const [vistaPrevia, setVistaPrevia] = useState(null);
   const [descargando, setDescargando] = useState(false);
   const [errorDescarga, setErrorDescarga] = useState("");
+  const [horaInicio, setHoraInicio] = useState("08:00");
+  const [horaFin, setHoraFin] = useState("18:00");
+  const [errorRangoTiempo, setErrorRangoTiempo] = useState("");
+  const [mensajeRangoTiempo, setMensajeRangoTiempo] = useState("");
+  const [guardandoRangoTiempo, setGuardandoRangoTiempo] = useState(false);
   const urlVistaPreviaRef = useRef(null);
 
   const [editandoZona, setEditandoZona] = useState(false);
@@ -386,6 +391,10 @@ const MapaProyecto = () => {
     setErrorExportar("");
     setExportando(true);
     try {
+      const rangoTiempo =
+        proyecto.horaInicio && proyecto.horaFin
+          ? `${proyecto.horaInicio} a ${proyecto.horaFin}`
+          : "";
       const resultado = await generarMapaRuido({
         nombre: proyecto.nombre,
         calles: construirFuentesRuido(calles, proyecto.modeloCalculo),
@@ -393,6 +402,7 @@ const MapaProyecto = () => {
         zonasSensibles: serializarZonasSensibles(marcadores),
         modelo: proyecto.modeloCalculo,
         ubicacion: [proyecto.comuna, proyecto.region].filter(Boolean).join(", "),
+        rangoTiempo,
       });
       const url = await crearUrlVistaPrevia(resultado);
       liberarVistaPrevia();
@@ -402,6 +412,46 @@ const MapaProyecto = () => {
       setErrorExportar(error.message || "No se pudo exportar el mapa.");
     } finally {
       setExportando(false);
+    }
+  };
+
+  const aplicarRangoTiempo = async () => {
+    const inicio = horaInicio.trim();
+    const fin = horaFin.trim();
+    setMensajeRangoTiempo("");
+    setErrorRangoTiempo("");
+
+    if (!inicio || !fin) {
+      setErrorRangoTiempo("Debes seleccionar una hora de inicio y una hora de término.");
+      return;
+    }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(inicio) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(fin)) {
+      setErrorRangoTiempo("El rango de tiempo debe usar horas válidas en formato HH:MM.");
+      return;
+    }
+    if (inicio >= fin) {
+      setErrorRangoTiempo("El rango de tiempo no es válido: la hora de inicio debe ser anterior a la hora de término.");
+      return;
+    }
+
+    setGuardandoRangoTiempo(true);
+    try {
+      const { data } = await clientAxios.put(`/proyectos/${proyectoId}`, {
+        horaInicio: inicio,
+        horaFin: fin,
+      });
+      setProyecto((actual) => ({
+        ...actual,
+        horaInicio: data.data.horaInicio,
+        horaFin: data.data.horaFin,
+      }));
+      setMensajeRangoTiempo(`Rango de tiempo aplicado: ${inicio} a ${fin}`);
+    } catch (err) {
+      setErrorRangoTiempo(
+        err.response?.data?.error || "No se pudo guardar el rango de tiempo. Intenta nuevamente."
+      );
+    } finally {
+      setGuardandoRangoTiempo(false);
     }
   };
 
@@ -612,6 +662,13 @@ const MapaProyecto = () => {
   }, [proyectoId, usuarioActual.id]);
 
   useEffect(() => {
+    if (!proyecto) return;
+    setHoraInicio(proyecto.horaInicio || "08:00");
+    setHoraFin(proyecto.horaFin || "18:00");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [proyecto?.id, proyecto?.horaInicio, proyecto?.horaFin]);
+
+  useEffect(() => {
     let activo = true;
 
     if (!proyectoId) {
@@ -621,29 +678,11 @@ const MapaProyecto = () => {
       };
     }
 
-    const proyectoActual = proyectoRef.current;
-    if (proyectoActual?.id != null && String(proyectoActual.id) === String(proyectoId)) {
-      setCargandoProyecto(false);
-      return () => {
-        activo = false;
-      };
-    }
-
     setCargandoProyecto(true);
+    setProyecto(null);
 
-    let solicitud = cargasProyectoRef.current.get(String(proyectoId));
-    if (!solicitud) {
-      solicitud = clientAxios.get(`/proyectos/${proyectoId}`);
-      cargasProyectoRef.current.set(String(proyectoId), solicitud);
-      const limpiarSolicitud = () => {
-        if (cargasProyectoRef.current.get(String(proyectoId)) === solicitud) {
-          cargasProyectoRef.current.delete(String(proyectoId));
-        }
-      };
-      solicitud.then(limpiarSolicitud, limpiarSolicitud);
-    }
-
-    solicitud
+    clientAxios
+      .get(`/proyectos/${proyectoId}`)
       .then(({ data }) => {
         if (activo) setProyecto(data.data);
       })
@@ -1495,6 +1534,11 @@ const MapaProyecto = () => {
             <span className="rounded border border-[#1C5DAC]/40 bg-white/60 px-2 py-0.5 text-xs font-medium text-[#1C5DAC]">
               Modelo {NOMBRE_MODELO[proyecto.modeloCalculo] || NOMBRE_MODELO[MODELO_RLS90]}
             </span>
+            {proyecto.horaInicio && proyecto.horaFin && (
+              <span className="rounded border border-[#1C5DAC]/40 bg-white/60 px-2 py-0.5 text-xs font-medium text-[#1C5DAC]">
+                Rango {proyecto.horaInicio} a {proyecto.horaFin}
+              </span>
+            )}
           </div>
 
           <h1 className="max-w-full break-words text-3xl font-semibold leading-tight [overflow-wrap:anywhere]">
@@ -1783,11 +1827,72 @@ const MapaProyecto = () => {
                             </option>
                           ))}
                         </select>
+                        <p className="text-[11px] text-[#4B5563]">
+                          Nivel de referencia:{" "}
+                          {TIPOS_ZONA_SENSIBLE[marcador.tipo]?.nivelReferenciaDb ?? "-"} dB(A)
+                        </p>
                       </li>
                     );
                   })}
                 </ul>
               )}
+            </div>
+
+            <div className="border border-slate-300 bg-white/70 p-3 rounded-lg">
+              <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-[#154682]">
+                Rango de tiempo
+              </h2>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="flex flex-col gap-1 text-xs">
+                  <span>Hora de inicio</span>
+                  <input
+                    type="time"
+                    value={horaInicio}
+                    onChange={(e) => {
+                      setHoraInicio(e.target.value);
+                      setErrorRangoTiempo("");
+                      setMensajeRangoTiempo("");
+                    }}
+                    className="w-full rounded-lg border border-[#154682] bg-white px-2 py-1.5 text-sm text-[#154682] outline-none"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs">
+                  <span>Hora de término</span>
+                  <input
+                    type="time"
+                    value={horaFin}
+                    onChange={(e) => {
+                      setHoraFin(e.target.value);
+                      setErrorRangoTiempo("");
+                      setMensajeRangoTiempo("");
+                    }}
+                    className="w-full rounded-lg border border-[#154682] bg-white px-2 py-1.5 text-sm text-[#154682] outline-none"
+                  />
+                </label>
+              </div>
+              <p className="mt-2 text-xs text-[#4B5563]">
+                {proyecto.horaInicio && proyecto.horaFin
+                  ? `Rango aplicado: ${proyecto.horaInicio} a ${proyecto.horaFin}`
+                  : "Sin rango de tiempo aplicado."}
+              </p>
+              {errorRangoTiempo && (
+                <p className="mt-2 text-xs text-red-600" role="alert">
+                  {errorRangoTiempo}
+                </p>
+              )}
+              {mensajeRangoTiempo && (
+                <p className="mt-2 text-xs text-emerald-700" role="status">
+                  {mensajeRangoTiempo}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={aplicarRangoTiempo}
+                disabled={guardandoRangoTiempo}
+                className="mt-3 w-full rounded-lg bg-[#154682] px-2 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {guardandoRangoTiempo ? "Aplicando…" : "Aplicar rango"}
+              </button>
             </div>
 
             <div className="border border-slate-300 bg-white/70 p-3 rounded-lg">

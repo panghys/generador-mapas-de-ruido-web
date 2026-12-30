@@ -54,6 +54,14 @@ export const Project = sequelize.define(
       allowNull: true,
       defaultValue: [],
     },
+    horaInicio: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+    horaFin: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
   },
   {
     timestamps: false,

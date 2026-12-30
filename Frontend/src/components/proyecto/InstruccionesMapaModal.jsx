@@ -78,8 +78,8 @@ const InstruccionesMapaModal = ({ abierto, modeloCalculo, onCerrar }) => {
   const lista = esCNOSSOS ? pasosCNOSSOS : pasos;
 
   const contenido = (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-[#c8def9] p-5 text-[#052B59] shadow-2xl">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4 animate-[fadeIn_0.15s_ease-out]">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-[#c8def9] p-5 text-[#052B59] shadow-2xl animate-[modalIn_0.18s_ease-out]">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-md font-extrabold">
             {esCNOSSOS ? "CÓMO USAR EL MAPA · CNOSSOS-EU" : "CÓMO USAR EL MAPA"}

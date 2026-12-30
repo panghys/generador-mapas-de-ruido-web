@@ -11,8 +11,8 @@ const MensajeModal = ({
   if (!abierto) return null;
 
   const contenido = (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-[#052B59]/95 p-5 text-dash-text shadow-2xl">
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/70 p-4 animate-[fadeIn_0.15s_ease-out]">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-[#052B59]/95 p-5 text-dash-text shadow-2xl animate-[modalIn_0.18s_ease-out]">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase">{titulo}</h2>
           <button

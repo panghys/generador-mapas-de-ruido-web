@@ -11,6 +11,11 @@ import { sanitizeUser } from "../services/sanitizeUser.js";
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
+const PASSWORD_SEGURA =
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+const MENSAJE_PASSWORD_SEGURA =
+  "La contraseña debe tener al menos 8 caracteres, incluir una mayúscula, una minúscula, un número y un carácter especial.";
+
 export async function googleLogin(req, res) {
   const { credential } = req.body;
 
@@ -58,6 +63,13 @@ export async function register(req, res) {
       return res.status(400).json({
         status: false,
         error: "El correo ya está registrado",
+      });
+    }
+
+    if (typeof password !== "string" || !PASSWORD_SEGURA.test(password)) {
+      return res.status(400).json({
+        status: false,
+        error: MENSAJE_PASSWORD_SEGURA,
       });
     }
 

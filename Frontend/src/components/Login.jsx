@@ -1,23 +1,30 @@
 
 import React, { useEffect, useState } from "react";
 import { GoogleLogin } from "@react-oauth/google";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Topography from "./ui/Topography";
 
 // Mantiene la conexión actual con el Backend.
 const obtenerBaseUrl = () => {
-  const isLocal =
-    window.location.hostname === "localhost" ||
-    window.location.hostname === "127.0.0.1";
+  const envUrl = (import.meta.env.VITE_BACKEND_URL || "").replace(/\/+$/, "");
+  if (envUrl) return envUrl;
 
-  const backendUrl = isLocal
-    ? "http://localhost:4003"
-    : import.meta.env.VITE_BACKEND_URL || "http://localhost:4003";
+  const { hostname, protocol, port } = window.location;
+  const isLocal = hostname === "localhost" || hostname === "127.0.0.1" || hostname.startsWith("192.168.");
 
-  return backendUrl.endsWith("/")
-    ? backendUrl.slice(0, -1)
-    : backendUrl;
+  // En dev local (Vite en :3003) el backend corre en :4003 en el mismo host.
+  if (isLocal || port === "3003") {
+    return `${protocol}//${hostname}:4003`;
+  }
+
+  // En producción detrás de Caddy/Nginx, el backend se sirve en el mismo origen.
+  return "";
 };
+
+const PASSWORD_SEGURA =
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+const MENSAJE_PASSWORD_SEGURA =
+  "La contraseña debe tener al menos 8 caracteres, incluir una mayúscula, una minúscula, un número y un carácter especial.";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -54,6 +61,11 @@ const Login = () => {
 
       if (contrasena !== confirmarContrasena) {
         setError("Las contraseñas no coinciden");
+        return;
+      }
+
+      if (!PASSWORD_SEGURA.test(contrasena)) {
+        setError(MENSAJE_PASSWORD_SEGURA);
         return;
       }
     } else if (!mail.trim() || !contrasena.trim()) {
@@ -107,18 +119,7 @@ const Login = () => {
 
   const handleSuccess = async (credentialResponse) => {
     try {
-      const isLocal =
-        window.location.hostname === "localhost" ||
-        window.location.hostname === "127.0.0.1";
-
-      const backendUrl = isLocal
-        ? "http://localhost:4003"
-        : import.meta.env.VITE_BACKEND_URL ||
-          "http://localhost:4003";
-
-      const baseUrl = backendUrl.endsWith("/")
-        ? backendUrl.slice(0, -1)
-        : backendUrl;
+      const baseUrl = obtenerBaseUrl();
 
       const res = await fetch(
         `${baseUrl}/api/auth/google`,
@@ -278,7 +279,7 @@ const Login = () => {
             y contraseña.
           </p>
 
-          {/* GOOGLE Y OUTLOOK */}
+          {/* GOOGLE */}
 
           <div className="mt-8 space-y-3">
 
@@ -292,18 +293,6 @@ const Login = () => {
                 }
               />
             </div>
-
-            <button
-              type="button"
-              onClick={() =>
-                setError(
-                  "La conexión con Outlook se habilitará en una próxima versión."
-                )
-              }
-              className="w-full rounded-xl border border-[#D6E2EA] bg-white px-4 py-3 text-sm font-semibold text-[#52697C] transition-all hover:border-[#9DC5DD] hover:bg-[#F2F8FC] hover:text-[#155B91]"
-            >
-              Continuar con Outlook
-            </button>
           </div>
 
           <div className="my-7 flex items-center gap-3 text-xs font-medium text-[#8A9BA9]">
@@ -409,6 +398,41 @@ const Login = () => {
               ? "Ya tengo una cuenta"
               : "No tengo una cuenta, crear una"}
           </button>
+
+          {/* ACCESO COMO INVITADO A LA COMUNIDAD */}
+
+          <div className="my-6 flex items-center gap-3 text-xs font-medium text-[#8A9BA9]">
+            <span className="h-px flex-1 bg-[#E4ECF2]" />
+            o explora sin iniciar sesión
+            <span className="h-px flex-1 bg-[#E4ECF2]" />
+          </div>
+
+          <Link
+            to="/comunidad"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#155B91] bg-white px-5 py-3 text-sm font-bold text-[#155B91] transition-all hover:bg-[#EAF3FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#287EAB] focus-visible:ring-offset-2"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M3 12h18" />
+              <path d="M12 3a14 14 0 0 1 0 18" />
+              <path d="M12 3a14 14 0 0 0 0 18" />
+            </svg>
+            Explorar comunidad (invitado)
+          </Link>
+          <p className="mt-2 text-center text-xs text-[#718397]">
+            Ingresa sin cuenta para ver los mapas públicos de la comunidad.
+          </p>
         </section>
       </div>
     </main>

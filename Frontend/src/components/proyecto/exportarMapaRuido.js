@@ -431,7 +431,7 @@ const dibujarLeyenda = (ctx, x, y, ancho, alto, mini) => {
   ctx.restore();
 };
 
-const dibujarCabeceraYPie = (ctx, anchoTotal, altoTotal, nombre) => {
+const dibujarCabeceraYPie = (ctx, anchoTotal, altoTotal, nombre, rangoTiempo = "") => {
   ctx.save();
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, anchoTotal, ALTO_CABECERA);
@@ -443,7 +443,10 @@ const dibujarCabeceraYPie = (ctx, anchoTotal, altoTotal, nombre) => {
   ctx.fillText(nombre || "Mapa de ruido", 28, 46);
   ctx.fillStyle = COLOR_TEXTO_SUAVE;
   ctx.font = `500 20px ${FUENTE}`;
-  ctx.fillText(`Mapa de ruido · ${new Date().toLocaleDateString("es-CL")}`, 28, 78);
+  const subtitulo = ["Mapa de ruido", rangoTiempo, new Date().toLocaleDateString("es-CL")]
+    .filter(Boolean)
+    .join(" · ");
+  ctx.fillText(subtitulo, 28, 78);
 
   ctx.font = `400 15px ${FUENTE}`;
   ctx.textBaseline = "middle";
@@ -499,7 +502,7 @@ const nombreBase = (nombre) => {
  * @param {number[][]} opciones.zona 
  * @returns {Promise<{canvas: HTMLCanvasElement, nombreArchivo: string, ancho: number, alto: number}>}
  */
-export async function generarMapaRuido({ nombre, calles, zona, modelo, ubicacion, zonasSensibles = [] }) {
+export async function generarMapaRuido({ nombre, calles, zona, modelo, ubicacion, zonasSensibles = [], rangoTiempo = "" }) {
   if (!Array.isArray(zona) || zona.length < 3) throw new Error("El proyecto no tiene una zona delimitada.");
   if (!Array.isArray(calles) || calles.length === 0) throw new Error("No hay calles con tráfico para graficar.");
 
@@ -537,7 +540,7 @@ export async function generarMapaRuido({ nombre, calles, zona, modelo, ubicacion
   const ctx = lienzo.getContext("2d");
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, anchoTotal, altoTotal);
-  dibujarCabeceraYPie(ctx, anchoTotal, altoTotal, nombre);
+  dibujarCabeceraYPie(ctx, anchoTotal, altoTotal, nombre, rangoTiempo);
   ctx.drawImage(mapa, 0, ALTO_CABECERA);
   dibujarLeyenda(ctx, vista.ancho, ALTO_CABECERA, ANCHO_LEYENDA, vista.alto, {
     base,
@@ -553,7 +556,12 @@ export async function generarMapaRuido({ nombre, calles, zona, modelo, ubicacion
     ancho: anchoTotal,
     alto: altoTotal,
     estadisticas,
-    meta: { nombre: nombre || "Mapa de ruido", modelo: modelo || null, ubicacion: ubicacion || "" },
+    meta: {
+      nombre: nombre || "Mapa de ruido",
+      modelo: modelo || null,
+      ubicacion: ubicacion || "",
+      rangoTiempo: rangoTiempo || "",
+    },
   };
 }
 

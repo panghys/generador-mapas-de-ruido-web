@@ -13,7 +13,7 @@ const DescripcionProyectoModal = ({ proyecto, onClose }) => {
         role="dialog"
         aria-modal="true"
         aria-labelledby="descripcion-proyecto-titulo"
-        className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
+        className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl animate-[modalIn_0.18s_ease-out]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
