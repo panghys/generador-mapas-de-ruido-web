@@ -205,7 +205,7 @@ const CalleModal = ({
 
         {!esCNOSSOS && (
         <label className="mb-4 block text-sm">
-          <span className="mb-1 block text-xs text-slate-300">Tipo de superficie</span>
+          <span className="mb-1 block text-xs text-[#052B59]">Tipo de superficie</span>
           <select
             value={tipoSuperficie}
             onChange={(e) => setTipoSuperficie(e.target.value)}
